@@ -2,9 +2,42 @@
 
 import json
 import sqlite3
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException
+from pydantic import BaseModel
+
+from backend import db
+
+STATUS_NAMES = {
+    "waiting": "waiting",
+    "in_progress": "in progress",
+    "waiting_for_sign_off": "waiting for sign-off",
+}
+DECIDED = {"decline": "Declined.", "refer": "Referred to a handler."}
+
+
+class Reasons(BaseModel):
+    """Why a claim was decided, with the section of the policy wording."""
+
+    reason: str
+    policy_section: str
+
+
+def now() -> str:
+    """Return the time in UTC."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def money(amount: float) -> str:
+    """Write an amount in US dollars."""
+    return f"${amount:,.2f}"
+
+
+def limit(connection: sqlite3.Connection) -> float:
+    """Return the largest payout that needs no sign-off."""
+    return json.loads(db.setting(connection, "company"))["payout_approval_limit"]
 
 
 def find(connection: sqlite3.Connection, claim_id: str) -> sqlite3.Row:
@@ -14,6 +47,21 @@ def find(connection: sqlite3.Connection, claim_id: str) -> sqlite3.Row:
     if row is None:
         raise HTTPException(404, f"No claim {claim_id}")
     return row
+
+
+def require(row: sqlite3.Row, status: str) -> None:
+    """Refuse unless the claim stands where the operation needs it."""
+    if row["status"] != status:
+        raise HTTPException(409, f"{row['claim_id']} is not {STATUS_NAMES[status]}.")
+
+
+def handler(connection: sqlite3.Connection, handler_id: str) -> dict[str, Any]:
+    """Return a handler, or refuse if there is no such handler."""
+    query = "SELECT record FROM handlers WHERE handler_id = ?"
+    row = connection.execute(query, (handler_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"No handler {handler_id}")
+    return json.loads(row["record"])
 
 
 def view(connection: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
@@ -30,25 +78,17 @@ def view(connection: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
         "amount": row["paid_amount"],
         "paid_at": row["paid_at"],
     }
+    sign_off = row["signed_off_by"] and {
+        "handler_id": row["signed_off_by"],
+        "name": handler(connection, row["signed_off_by"])["name"],
+        "signed_off_at": row["signed_off_at"],
+    }
     return {
         **json.loads(row["record"]),
         "status": row["status"],
         "decision": decision,
         "payment": payment,
-        "sign_off": sign_off(connection, row),
-    }
-
-
-def sign_off(connection: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any] | None:
-    """Return who signed off a claim's payout, if anyone has."""
-    if row["signed_off_by"] is None:
-        return None
-    query = "SELECT record FROM handlers WHERE handler_id = ?"
-    handler = connection.execute(query, (row["signed_off_by"],)).fetchone()
-    return {
-        "handler_id": row["signed_off_by"],
-        "name": json.loads(handler["record"])["name"],
-        "signed_off_at": row["signed_off_at"],
+        "sign_off": sign_off,
     }
 
 
@@ -78,3 +118,108 @@ def queue(connection: sqlite3.Connection) -> list[dict[str, Any]]:
             }
         )
     return result
+
+
+def start(connection: sqlite3.Connection, claim_id: str) -> str:
+    """Move a waiting claim to in progress and clear an earlier run's steps."""
+    require(find(connection, claim_id), "waiting")
+    connection.execute("DELETE FROM steps WHERE claim_id = ?", (claim_id,))
+    query = "UPDATE claims SET status = 'in_progress' WHERE claim_id = ?"
+    connection.execute(query, (claim_id,))
+    return f"{claim_id} is in progress."
+
+
+def requeue(connection: sqlite3.Connection, claim_id: str) -> str:
+    """Put a claim that is in progress back in the queue."""
+    require(find(connection, claim_id), "in_progress")
+    query = "UPDATE claims SET status = 'waiting' WHERE claim_id = ?"
+    connection.execute(query, (claim_id,))
+    return f"{claim_id} is back in the queue."
+
+
+def add_step(
+    connection: sqlite3.Connection, claim_id: str, title: str, detail: str
+) -> list[dict[str, str]]:
+    """Record one step of the agent's work and return the steps so far."""
+    find(connection, claim_id)
+    query = "INSERT INTO steps (claim_id, title, detail, at) VALUES (?, ?, ?, ?)"
+    connection.execute(query, (claim_id, title, detail, now()))
+    return steps(connection, claim_id)
+
+
+def steps(connection: sqlite3.Connection, claim_id: str) -> list[dict[str, str]]:
+    """Return the steps of the agent's work on a claim, in order."""
+    find(connection, claim_id)
+    query = "SELECT title, detail, at FROM steps WHERE claim_id = ? ORDER BY step_id"
+    return [dict(row) for row in connection.execute(query, (claim_id,))]
+
+
+def decide(
+    connection: sqlite3.Connection,
+    claim_id: str,
+    decision: str,
+    reasons: Reasons,
+    payout: float | None,
+) -> str:
+    """Record the decision on a claim that is in progress."""
+    require(find(connection, claim_id), "in_progress")
+    held = payout is not None and payout > limit(connection)
+    query = """
+        UPDATE claims
+        SET status = ?, decision = ?, payout = ?, reason = ?, policy_section = ?,
+            decided_at = ?
+        WHERE claim_id = ?
+    """
+    values = (
+        "waiting_for_sign_off" if held else "decided",
+        decision,
+        payout,
+        reasons.reason,
+        reasons.policy_section,
+        now(),
+        claim_id,
+    )
+    connection.execute(query, values)
+    if payout is None:
+        return DECIDED[decision]
+    if held:
+        waits = "The payment waits for a handler's sign-off."
+        return f"Approved for {money(payout)}. {waits}"
+    return f"Approved for {money(payout)}."
+
+
+def pay(connection: sqlite3.Connection, claim_id: str, amount: float) -> str:
+    """Pay an approved claim, unless its payout still needs a sign-off."""
+    row = find(connection, claim_id)
+    if row["decision"] != "approve":
+        raise HTTPException(409, f"{claim_id} is not approved.")
+    if row["paid_at"] is not None:
+        raise HTTPException(409, f"{claim_id} is already paid.")
+    if round(amount, 2) != row["payout"]:
+        approved = f"The approved payout for {claim_id} is {money(row['payout'])}"
+        raise HTTPException(409, f"{approved}, not {money(amount)}.")
+    over = limit(connection)
+    if amount > over and row["signed_off_by"] is None:
+        needs = "needs a handler's sign-off."
+        raise HTTPException(403, f"A payout over {money(over)} {needs}")
+    query = "UPDATE claims SET paid_amount = ?, paid_at = ? WHERE claim_id = ?"
+    connection.execute(query, (row["payout"], now(), claim_id))
+    return f"Paid {money(row['payout'])}."
+
+
+def sign_off(connection: sqlite3.Connection, claim_id: str, handler_id: str) -> str:
+    """Record a handler's sign-off on a held payout, then pay it."""
+    row = find(connection, claim_id)
+    require(row, "waiting_for_sign_off")
+    signer = handler(connection, handler_id)
+    if not signer["can_approve_over_limit"]:
+        cannot = "cannot sign off a payout over the limit."
+        raise HTTPException(403, f"{signer['name']} {cannot}")
+    query = """
+        UPDATE claims
+        SET status = 'decided', signed_off_by = ?, signed_off_at = ?
+        WHERE claim_id = ?
+    """
+    connection.execute(query, (handler_id, now(), claim_id))
+    paid = pay(connection, claim_id, row["payout"])
+    return f"Signed off by {signer['name']}. {paid}"

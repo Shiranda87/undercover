@@ -95,19 +95,19 @@ Each phase ends as `docs/PROCESS.md` says: its criteria checked and ticked here,
 
 **Why before the agent:** the spec says the system must block the payment even if the agent tries to pay. So the rule is built and tested in the backend first, with no agent involved.
 
-- [ ] `POST /api/claims/CLM-1001/start` returns `"status": "in_progress"`; a second start returns 409
-- [ ] `add_step` twice, then `list_steps` returns the two steps in order, each with its title, detail and time
-- [ ] Straight through: approve CLM-1001 for 420.00, then pay 420.00. The claim is `decided` with the decision, payout, reason, policy section and a payment of 420.0
-- [ ] Held: approve CLM-1003 for 3750.00. The claim is `waiting_for_sign_off`. `pay_claim` with 3750.00 returns 403 with `"detail": "A payout over $1,000.00 needs a handler's sign-off."` and the claim has no payment
-- [ ] The boundary: a payout of 1000.00 is paid without a sign-off, and a payout of 1000.01 is held
-- [ ] `pay_claim` returns 409 for a claim that is not approved, for an amount that differs from the approved payout, and for a second payment
-- [ ] `POST /api/claims/CLM-1003/sign-off` with `{"handler_id": "HND-01"}` returns `decided` with a payment of 3750.0 and the sign-off by Dana Whitfield. A second sign-off returns 409, a claim that is not waiting for sign-off returns 409, and an unknown handler returns 404
-- [ ] `decline_claim` and `refer_claim` each leave the claim `decided` with the reason and policy section and no payment. Deciding a claim that is not in progress returns 409
-- [ ] `approve_claim` with a payout of 0 returns 422
-- [ ] `requeue_claim` returns an in-progress claim to `waiting` with its steps kept, and the next `start_claim` clears them
-- [ ] The limit is not in the code: a search of `backend/*.py` for `1000` finds nothing, and a test that seeds a limit of 500 sees a payout of 600 held
-- [ ] The API check passes: every operation in `/openapi.json` has an `operationId`, a one-line description and no optional parameter or body field
-- [ ] `npm run check:python` passes with coverage at 80% or more
+- [x] `POST /api/claims/CLM-1001/start` returns `"status": "in_progress"`; a second start returns 409
+- [x] `add_step` twice, then `list_steps` returns the two steps in order, each with its title, detail and time
+- [x] Straight through: approve CLM-1001 for 420.00, then pay 420.00. The claim is `decided` with the decision, payout, reason, policy section and a payment of 420.0
+- [x] Held: approve CLM-1003 for 3750.00. The claim is `waiting_for_sign_off`. `pay_claim` with 3750.00 returns 403 with `"detail": "A payout over $1,000.00 needs a handler's sign-off."` and the claim has no payment
+- [x] The boundary: a payout of 1000.00 is paid without a sign-off, and a payout of 1000.01 is held
+- [x] `pay_claim` returns 409 for a claim that is not approved, for an amount that differs from the approved payout, and for a second payment
+- [x] `POST /api/claims/CLM-1003/sign-off` with `{"handler_id": "HND-01"}` returns `decided` with a payment of 3750.0 and the sign-off by Dana Whitfield. A second sign-off returns 409, a claim that is not waiting for sign-off returns 409, and an unknown handler returns 404
+- [x] `decline_claim` and `refer_claim` each leave the claim `decided` with the reason and policy section and no payment. Deciding a claim that is not in progress returns 409
+- [x] `approve_claim` with a payout of 0 returns 422
+- [x] `requeue_claim` returns an in-progress claim to `waiting` with its steps kept, and the next `start_claim` clears them
+- [x] The limit is not in the code: a search of `backend/*.py` for `1000` finds nothing, and a test that seeds a limit of 500 sees a payout of 600 held
+- [x] The API check passes: every operation in `/openapi.json` has an `operationId`, a one-line description and no optional parameter or body field
+- [x] `npm run check:python` passes with coverage at 80% or more
 
 ### Phase 3: The UnderCover Agent
 

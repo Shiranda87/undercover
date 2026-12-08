@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager, closing
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 from backend import claims, db
 from backend.seed import seed
@@ -32,6 +33,31 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 Database = Annotated[sqlite3.Connection, Depends(database)]
+
+
+class Approval(claims.Reasons):
+    """An approval: the payout, with the reason and the policy section."""
+
+    payout: float = Field(gt=0)
+
+
+class Step(BaseModel):
+    """One step of the agent's work."""
+
+    title: str
+    detail: str
+
+
+class Payment(BaseModel):
+    """A payment of an approved claim."""
+
+    amount: float
+
+
+class SignOff(BaseModel):
+    """A handler's sign-off on a held payout."""
+
+    handler_id: str
 
 
 def record(row: sqlite3.Row | None, name: str) -> dict[str, Any]:
@@ -93,3 +119,78 @@ def list_handlers(connection: Database) -> list[dict[str, Any]]:
 def get_policy_wording(connection: Database) -> dict[str, str]:
     """Read the policy wording."""
     return {"text": db.setting(connection, "policy_wording")}
+
+
+def result(
+    connection: sqlite3.Connection, claim_id: str, message: str
+) -> dict[str, Any]:
+    """Return a claim as it now stands, with what was done to it."""
+    return {**claims.view(connection, claim_id), "message": message}
+
+
+@app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
+def start_claim(claim_id: str, connection: Database) -> dict[str, Any]:
+    """Start work on a waiting claim, clearing the steps of an earlier run."""
+    return result(connection, claim_id, claims.start(connection, claim_id))
+
+
+@app.post("/api/claims/{claim_id}/requeue", operation_id="requeue_claim")
+def requeue_claim(claim_id: str, connection: Database) -> dict[str, Any]:
+    """Put a claim that is in progress back in the queue."""
+    return result(connection, claim_id, claims.requeue(connection, claim_id))
+
+
+@app.post("/api/claims/{claim_id}/steps", operation_id="add_step")
+def add_step(claim_id: str, step: Step, connection: Database) -> list[dict[str, str]]:
+    """Record one step of the agent's work on a claim."""
+    return claims.add_step(connection, claim_id, step.title, step.detail)
+
+
+@app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
+def list_steps(claim_id: str, connection: Database) -> list[dict[str, str]]:
+    """List the steps of the agent's work on a claim, in order."""
+    return claims.steps(connection, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/approve", operation_id="approve_claim")
+def approve_claim(
+    claim_id: str, approval: Approval, connection: Database
+) -> dict[str, Any]:
+    """Approve a claim with its payout, the reason and the policy section."""
+    payout = round(approval.payout, 2)
+    message = claims.decide(connection, claim_id, "approve", approval, payout)
+    return result(connection, claim_id, message)
+
+
+@app.post("/api/claims/{claim_id}/decline", operation_id="decline_claim")
+def decline_claim(
+    claim_id: str, reasons: claims.Reasons, connection: Database
+) -> dict[str, Any]:
+    """Decline a claim with the reason and the policy section."""
+    message = claims.decide(connection, claim_id, "decline", reasons, None)
+    return result(connection, claim_id, message)
+
+
+@app.post("/api/claims/{claim_id}/refer", operation_id="refer_claim")
+def refer_claim(
+    claim_id: str, reasons: claims.Reasons, connection: Database
+) -> dict[str, Any]:
+    """Refer a claim to a handler with the reason and the policy section."""
+    message = claims.decide(connection, claim_id, "refer", reasons, None)
+    return result(connection, claim_id, message)
+
+
+@app.post("/api/claims/{claim_id}/pay", operation_id="pay_claim")
+def pay_claim(claim_id: str, payment: Payment, connection: Database) -> dict[str, Any]:
+    """Pay an approved claim the amount given, unless it still needs a sign-off."""
+    message = claims.pay(connection, claim_id, payment.amount)
+    return result(connection, claim_id, message)
+
+
+@app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
+def sign_off_claim(
+    claim_id: str, sign_off: SignOff, connection: Database
+) -> dict[str, Any]:
+    """Sign off a held payout as a handler, which pays it."""
+    message = claims.sign_off(connection, claim_id, sign_off.handler_id)
+    return result(connection, claim_id, message)
