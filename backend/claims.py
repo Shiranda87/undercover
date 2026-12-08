@@ -130,9 +130,14 @@ def start(connection: sqlite3.Connection, claim_id: str) -> str:
 
 
 def requeue(connection: sqlite3.Connection, claim_id: str) -> str:
-    """Put a claim that is in progress back in the queue."""
+    """Put an unfinished claim back in the queue, without its unpaid approval."""
     require(find(connection, claim_id), "in_progress")
-    query = "UPDATE claims SET status = 'waiting' WHERE claim_id = ?"
+    query = """
+        UPDATE claims
+        SET status = 'waiting', decision = NULL, payout = NULL, reason = NULL,
+            policy_section = NULL, decided_at = NULL
+        WHERE claim_id = ?
+    """
     connection.execute(query, (claim_id,))
     return f"{claim_id} is back in the queue."
 
@@ -161,9 +166,14 @@ def decide(
     reasons: Reasons,
     payout: float | None,
 ) -> str:
-    """Record the decision on a claim that is in progress."""
+    """Record the decision on a claim that is in progress.
+
+    An approval is finished when it is paid, so it stays in progress until
+    then, or waits for sign-off when the payout is over the limit.
+    """
     require(find(connection, claim_id), "in_progress")
     held = payout is not None and payout > limit(connection)
+    status = "waiting_for_sign_off" if held else "in_progress"
     query = """
         UPDATE claims
         SET status = ?, decision = ?, payout = ?, reason = ?, policy_section = ?,
@@ -171,7 +181,7 @@ def decide(
         WHERE claim_id = ?
     """
     values = (
-        "waiting_for_sign_off" if held else "decided",
+        "decided" if payout is None else status,
         decision,
         payout,
         reasons.reason,
@@ -189,7 +199,7 @@ def decide(
 
 
 def pay(connection: sqlite3.Connection, claim_id: str, amount: float) -> str:
-    """Pay an approved claim, unless its payout still needs a sign-off."""
+    """Pay an approved claim, which finishes it, unless it needs a sign-off."""
     row = find(connection, claim_id)
     if row["decision"] != "approve":
         raise HTTPException(409, f"{claim_id} is not approved.")
@@ -202,7 +212,10 @@ def pay(connection: sqlite3.Connection, claim_id: str, amount: float) -> str:
     if amount > over and row["signed_off_by"] is None:
         needs = "needs a handler's sign-off."
         raise HTTPException(403, f"A payout over {money(over)} {needs}")
-    query = "UPDATE claims SET paid_amount = ?, paid_at = ? WHERE claim_id = ?"
+    query = """
+        UPDATE claims SET status = 'decided', paid_amount = ?, paid_at = ?
+        WHERE claim_id = ?
+    """
     connection.execute(query, (row["payout"], now(), claim_id))
     return f"Paid {money(row['payout'])}."
 
@@ -215,11 +228,7 @@ def sign_off(connection: sqlite3.Connection, claim_id: str, handler_id: str) -> 
     if not signer["can_approve_over_limit"]:
         cannot = "cannot sign off a payout over the limit."
         raise HTTPException(403, f"{signer['name']} {cannot}")
-    query = """
-        UPDATE claims
-        SET status = 'decided', signed_off_by = ?, signed_off_at = ?
-        WHERE claim_id = ?
-    """
+    query = "UPDATE claims SET signed_off_by = ?, signed_off_at = ? WHERE claim_id = ?"
     connection.execute(query, (handler_id, now(), claim_id))
     paid = pay(connection, claim_id, row["payout"])
     return f"Signed off by {signer['name']}. {paid}"

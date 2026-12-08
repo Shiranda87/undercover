@@ -100,3 +100,9 @@ def test_unknown_records(client):
 def test_only_the_queue_is_loaded(client):
     assert client.get("/api/claims/CLM-1901").status_code == 404
     assert client.get("/api/claims/CLM-1101").status_code == 404
+
+
+def test_the_instructions(client):
+    instructions = client.get("/api/instructions").json()["text"]
+    assert instructions.startswith("# Instructions for the UnderCover Agent")
+    assert "manual" not in instructions.lower()

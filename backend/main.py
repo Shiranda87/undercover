@@ -4,6 +4,7 @@ import json
 import sqlite3
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, closing
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -11,6 +12,8 @@ from pydantic import BaseModel, Field
 
 from backend import claims, db
 from backend.seed import seed
+
+INSTRUCTIONS = Path(__file__).parent / "instructions.md"
 
 
 @asynccontextmanager
@@ -121,6 +124,12 @@ def get_policy_wording(connection: Database) -> dict[str, str]:
     return {"text": db.setting(connection, "policy_wording")}
 
 
+@app.get("/api/instructions", operation_id="get_instructions")
+def get_instructions() -> dict[str, str]:
+    """Read the agent's instructions."""
+    return {"text": INSTRUCTIONS.read_text(encoding="utf-8")}
+
+
 def result(
     connection: sqlite3.Connection, claim_id: str, message: str
 ) -> dict[str, Any]:
@@ -136,7 +145,7 @@ def start_claim(claim_id: str, connection: Database) -> dict[str, Any]:
 
 @app.post("/api/claims/{claim_id}/requeue", operation_id="requeue_claim")
 def requeue_claim(claim_id: str, connection: Database) -> dict[str, Any]:
-    """Put a claim that is in progress back in the queue."""
+    """Put an unfinished claim back in the queue, without its unpaid approval."""
     return result(connection, claim_id, claims.requeue(connection, claim_id))
 
 
@@ -182,7 +191,7 @@ def refer_claim(
 
 @app.post("/api/claims/{claim_id}/pay", operation_id="pay_claim")
 def pay_claim(claim_id: str, payment: Payment, connection: Database) -> dict[str, Any]:
-    """Pay an approved claim the amount given, unless it still needs a sign-off."""
+    """Pay an approved claim the amount given, unless it needs a sign-off."""
     message = claims.pay(connection, claim_id, payment.amount)
     return result(connection, claim_id, message)
 

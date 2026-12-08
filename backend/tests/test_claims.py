@@ -65,7 +65,7 @@ def test_steps_need_a_claim(client):
 
 def test_a_small_payout_goes_straight_through(client):
     approved = approve(client, "CLM-1001", 420.00).json()
-    assert approved["status"] == "decided"
+    assert approved["status"] == "in_progress"
     assert approved["message"] == "Approved for $420.00."
     paid = pay(client, "CLM-1001", 420.00).json()
     assert paid["message"] == "Paid $420.00."
@@ -95,8 +95,8 @@ def test_a_large_payout_is_held_and_cannot_be_paid(client):
 
 
 def test_the_limit_itself_needs_no_sign_off(client):
-    assert approve(client, "CLM-1001", 1000.00).json()["status"] == "decided"
-    assert pay(client, "CLM-1001", 1000.00).status_code == 200
+    assert approve(client, "CLM-1001", 1000.00).json()["status"] == "in_progress"
+    assert pay(client, "CLM-1001", 1000.00).json()["status"] == "decided"
     held = approve(client, "CLM-1002", 1000.01).json()
     assert held["status"] == "waiting_for_sign_off"
     assert pay(client, "CLM-1002", 1000.01).status_code == 403
@@ -213,6 +213,7 @@ def test_only_a_claim_in_progress_can_be_decided(client):
         assert response.status_code == 409
         assert response.json() == {"detail": "CLM-1001 is not in progress."}
     approve(client, "CLM-1001", 420.00)
+    pay(client, "CLM-1001", 420.00)
     assert post(client, "CLM-1001", "decline", REASONS).status_code == 409
 
 
@@ -239,3 +240,21 @@ def test_requeue_keeps_the_steps_until_the_next_start(client):
     assert post(client, "CLM-1001", "requeue").status_code == 409
     post(client, "CLM-1001", "start")
     assert client.get("/api/claims/CLM-1001/steps").json() == []
+
+
+def test_an_unpaid_approval_goes_when_the_claim_is_requeued(client):
+    approve(client, "CLM-1001", 420.00)
+    requeued = post(client, "CLM-1001", "requeue").json()
+    assert requeued["status"] == "waiting"
+    assert requeued["decision"] is None
+    row = client.get("/api/claims").json()[0]
+    assert (row["status"], row["decision"], row["payout"]) == ("waiting", None, None)
+    assert pay(client, "CLM-1001", 420.00).status_code == 409
+
+
+def test_a_finished_claim_cannot_be_requeued(client):
+    approve(client, "CLM-1001", 420.00)
+    pay(client, "CLM-1001", 420.00)
+    assert post(client, "CLM-1001", "requeue").status_code == 409
+    approve(client, "CLM-1003", 3750.00)
+    assert post(client, "CLM-1003", "requeue").status_code == 409

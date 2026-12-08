@@ -9,6 +9,7 @@ OPERATIONS = {
     "get_policy",
     "get_customer",
     "get_policy_wording",
+    "get_instructions",
     "list_handlers",
     "start_claim",
     "requeue_claim",

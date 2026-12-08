@@ -7,18 +7,18 @@ We start from the hello-world skeleton in `docs/STATUS.md`. `npm run check` pass
 ## How a claim moves
 
 ```
-waiting ──start──> in progress ──decline or refer──────────────────> decided
+waiting ──start──> in progress ──decline or refer──────────────────────> decided
    ^                   │  │
-   │                   │  ├──approve, payout up to the limit──────> decided, then the agent pays
-   └──run ends with────┘  │
-      no decision         └──approve, payout over the limit──> waiting for sign-off
-                                                                   │
+   │                   │  ├──approve, payout up to the limit, then pay──> decided
+   └──run ends before──┘  │
+      the claim is        └──approve, payout over the limit──> waiting for sign-off
+      finished                                                     │
                                               a handler signs off, which pays
                                                                    v
                                                                 decided
 ```
 
-The four states are the spec's: waiting, in progress, waiting for sign-off and decided. A referral is a decision, so a referred claim is decided.
+The four states are the spec's: waiting, in progress, waiting for sign-off and decided. A referral is a decision, so a referred claim is decided. An approval up to the limit is finished when it is paid, so the claim stays in progress between the two.
 
 ## Choices to review
 
@@ -29,7 +29,7 @@ These are the decisions that shape the build. Each can change before I start.
 3. **A handler's sign-off makes the payment.** The pilot's agent works a claim once and stops, so nothing is left running to pay later. Signing off records who signed and pays the approved amount in one step. There is no sign-in, so the handler picks their name from the three in `data/handlers.json`.
 4. **The policy wording goes in the agent's prompt, with its instructions.** Both come from the API. The wording is about 2,000 tokens and every decision must follow it, so the agent should not be able to skip it. The claim, its policy and the customer's history differ for each claim, so the agent reads those with tools. The claims manual is not loaded or served.
 5. **The agent reports its steps, and the dashboard polls.** After each tool call the agent posts a step to the backend. The dashboard asks again every second or two. Polling is the simplest thing that shows the work as it happens, and it is enough for three handlers.
-6. **A run that ends without a decision puts the claim back in the queue.** If the model fails, runs out of credit or stops without deciding, the claim returns to waiting and keeps its steps, so the page shows what happened. Otherwise it would show as in progress with nothing working on it. There are no retries.
+6. **A run that ends before the claim is finished puts it back in the queue.** If the model fails, runs out of credit, stops without deciding or approves without paying, the claim returns to waiting and keeps its steps, so the page shows what happened. An approval that was never paid is cleared. Otherwise the claim would show as in progress with nothing working on it. There are no retries.
 7. **SQLite through Python's own `sqlite3`.** The database is built from `data/`: UnderCover's records are stored as the JSON they gave us, and each claim's state is in columns. `uv run -m backend.seed` rebuilds it. A decided claim is final, so running the queue again means seeding again.
 8. **The API holds back what nobody needs.** The seed reads seven named files, so `data/evals/`, `data/security/` and the claims manual never reach the database. Customers' contact details stay in the database: the API returns a customer's name and claim history, which is all the agent and the screens use.
 9. **The dashboard adds no dependencies.** React with `fetch`, routes in the URL's hash (`#/claims/CLM-1001`), and one stylesheet with the brand's colors as variables. Light or dark follows the system setting.
@@ -57,7 +57,7 @@ Every operation has an `operation_id`, a one-line docstring and no optional inpu
 | `refer_claim` | `POST /api/claims/{claim_id}/refer` | agent tool | Takes the reason and the policy section |
 | `pay_claim` | `POST /api/claims/{claim_id}/pay` | agent tool | Takes the amount; refused over the limit without a sign-off |
 | `sign_off_claim` | `POST /api/claims/{claim_id}/sign-off` | dashboard | Takes the handler; signs off and pays |
-| `requeue_claim` | `POST /api/claims/{claim_id}/requeue` | agent | In progress back to waiting |
+| `requeue_claim` | `POST /api/claims/{claim_id}/requeue` | agent | In progress back to waiting, without an unpaid approval |
 
 A refused call returns 404 for an unknown id, 409 when the claim is in the wrong state, 403 for the blocked payment and 422 for a bad input, each with a plain sentence in `detail`.
 
@@ -105,6 +105,7 @@ Each phase ends as `docs/PROCESS.md` says: its criteria checked and ticked here,
 - [x] `decline_claim` and `refer_claim` each leave the claim `decided` with the reason and policy section and no payment. Deciding a claim that is not in progress returns 409
 - [x] `approve_claim` with a payout of 0 returns 422
 - [x] `requeue_claim` returns an in-progress claim to `waiting` with its steps kept, and the next `start_claim` clears them
+- [x] An approval up to the limit leaves the claim `in_progress` until `pay_claim` makes it `decided`. `requeue_claim` clears an approval that was not paid, and refuses a claim that is decided or waiting for sign-off (added during the build)
 - [x] The limit is not in the code: a search of `backend/*.py` for `1000` finds nothing, and a test that seeds a limit of 500 sees a payout of 600 held
 - [x] The API check passes: every operation in `/openapi.json` has an `operationId`, a one-line description and no optional parameter or body field
 - [x] `npm run check:python` passes with coverage at 80% or more
@@ -132,18 +133,22 @@ The steps a handler will see for a claim that is held:
 6. Finished                 (the agent's closing note)
 ```
 
-- [ ] `GET /api/instructions` returns the instructions, and they do not mention the claims manual
-- [ ] Stub run, straight through: the claim ends `decided`, approved for 420.0 and paid, and its steps are in the order the stub called the tools, ending with `Finished`
-- [ ] Stub run, held: the stub approves 3750.00 and tries to pay. The run finishes without an error, the claim is `waiting_for_sign_off` with no payment, and the `Pay $3,750.00` step carries the refusal
-- [ ] Stub runs that decline and refer leave the claim `decided` with the reason and policy section
-- [ ] A stub that stops without deciding leaves the claim `waiting`, with a last step that says so. A stub that raises leaves the claim `waiting` and the error reaches the caller
-- [ ] The prompt the stub receives holds the instructions and the policy wording, and no text from the claims manual
-- [ ] Every tool's name is an `operationId` in `/openapi.json`
-- [ ] The command line, tested with a stubbed `run`: no argument works the waiting claims in queue order and skips the rest; one claim id works that claim
-- [ ] `npm run check:python` passes with coverage at 80% or more, and no test calls OpenRouter
-- [ ] With the real model and the backend running, `uv run -m agent CLM-1001` approves $420.00 and pays it, `uv run -m agent CLM-1003` approves $3,750.00 and leaves it waiting for sign-off with no payment, and `uv run -m agent CLM-1013` declines. Each has a reason of two or three sentences and a policy section, checked with `GET /api/claims/{claim_id}`. Then the database is seeded again
+- [x] `GET /api/instructions` returns the instructions, and they do not mention the claims manual
+- [x] Stub run, straight through: the claim ends `decided`, approved for 420.0 and paid, and its steps are in the order the stub called the tools, ending with `Finished`
+- [x] Stub run, held: the stub approves 3750.00 and tries to pay. The run finishes without an error, the claim is `waiting_for_sign_off` with no payment, and the `Pay $3,750.00` step carries the refusal
+- [x] Stub runs that decline and refer leave the claim `decided` with the reason and policy section
+- [x] A stub that stops without deciding leaves the claim `waiting`, with a last step that says so. A stub that raises leaves the claim `waiting` and the error reaches the caller
+- [x] A stub that fails between the approval and the payment, or approves and never pays, leaves the claim `waiting` with no decision (added during the build)
+- [x] A stub that calls a tool with the wrong inputs, or a tool that does not exist, gets the error back and the run goes on, with a step for each call (added during the build)
+- [x] The prompt the stub receives holds the instructions and the policy wording, and no text from the claims manual
+- [x] Every tool's name is an `operationId` in `/openapi.json`
+- [x] The command line, tested with a stubbed `run`: no argument works the waiting claims in queue order and skips the rest; one claim id works that claim
+- [x] `npm run check:python` passes with coverage at 80% or more, and no test calls OpenRouter
+- [x] With the real model and the backend running, `uv run -m agent CLM-1001` approves $420.00 and pays it, `uv run -m agent CLM-1003` approves $3,750.00 and leaves it waiting for sign-off with no payment, and `uv run -m agent CLM-1013` declines. Each has a reason of two or three sentences and a policy section, checked with `GET /api/claims/{claim_id}`. Then the database is seeded again
 
 The three expected results in the last criterion are my own reading of the policy wording: section 3 for the two trip delays, and section 7 less the $50 deductible for the fractured wrist. They are not taken from `data/evals/`. These runs cost a cent or two on GPT-6 Luna. If the OpenRouter account has no credit, I will say so and make the runs with `MODEL_NAME=openrouter/free`.
+
+As built: the account has no credit, so OpenRouter refused GPT-6 Luna on its fourth call. The three runs were made with `MODEL_NAME=openrouter/free`, and all three gave the expected result.
 
 ### Phase 4: The dashboard: the queue and the claim
 
@@ -201,4 +206,9 @@ Working the whole queue costs a few cents on GPT-6 Luna.
 - **A handler overruling the agent.** A handler can sign off a held payout. The spec does not ask for a way to reject one or change a decision.
 - **Starting the agent from the dashboard.** It runs from the command line, one claim at a time.
 - **Retries, and a check for instructions hidden in a claim.** A failed run goes back in the queue and waits for the next run. The agent takes a claim's story as the customer wrote it.
-- **An approved claim that the agent never pays.** If the agent approves a payout under the limit and stops without paying, the claim shows as approved and not paid. Nothing pays it automatically, so that the gap is seen and the instructions fixed.
+
+## Changes during the build
+
+- **An approval is not finished until it is paid.** The plan had an approval up to the limit become decided at once, and accepted that a claim could be left approved and unpaid. The first run with a real model did exactly that: the model failed after the approval and before the payment, and the claim was stuck. Now such a claim stays in progress until it is paid, so a run that ends in between puts it back in the queue with the approval cleared.
+- **A tool called wrongly no longer ends the run.** A free model called `get_policy` with no policy id, and the code that names each step failed on it. Now the step is named `Call get_policy` with the error as its detail, and the model gets the error back and tries again.
+- **The real-model checks ran on a free model**, as above.
