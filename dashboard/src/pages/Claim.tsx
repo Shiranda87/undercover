@@ -3,6 +3,8 @@ import { DECISION_LABELS, day, moment, money, words } from "../format";
 import { useApi } from "../hooks";
 import { Panel } from "../Panel";
 import { StatusChip } from "../StatusChip";
+import { SignOff } from "./SignOff";
+import { Steps } from "./Steps";
 import {
   CustomerPanel,
   Documents,
@@ -21,7 +23,10 @@ function payment(claim: ClaimRecord): string {
   return "Not paid yet";
 }
 
-function DecisionPanel({ claim }: Readonly<{ claim: ClaimRecord }>) {
+function DecisionPanel({
+  claim,
+  onSigned,
+}: Readonly<{ claim: ClaimRecord; onSigned: () => void }>) {
   const decision = claim.decision;
   if (!decision) {
     return (
@@ -62,15 +67,19 @@ function DecisionPanel({ claim }: Readonly<{ claim: ClaimRecord }>) {
           </>
         )}
       </dl>
+      {claim.status === "waiting_for_sign_off" && (
+        <SignOff claimId={claim.claim_id} onSigned={onSigned} />
+      )}
     </Panel>
   );
 }
 
 export function Claim({ claimId }: Readonly<{ claimId: string }>) {
-  const { data: claim, error } = useApi<ClaimRecord>(
-    `/api/claims/${claimId}`,
-    1000,
-  );
+  const {
+    data: claim,
+    error,
+    reload,
+  } = useApi<ClaimRecord>(`/api/claims/${claimId}`, 1000);
   if (error) return <p className="notice">{error}</p>;
   if (!claim) return <p className="notice">Loading the claim</p>;
   return (
@@ -98,7 +107,8 @@ export function Claim({ claimId }: Readonly<{ claimId: string }>) {
           <CustomerPanel customerId={claim.customer_id} />
         </div>
         <div className="stack side">
-          <DecisionPanel claim={claim} />
+          <DecisionPanel claim={claim} onSigned={reload} />
+          <Steps claimId={claim.claim_id} />
         </div>
       </div>
     </>

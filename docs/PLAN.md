@@ -172,13 +172,13 @@ As built: the account has no credit, so OpenRouter refused GPT-6 Luna on its fou
 
 **Why last of the screens:** these are the parts where the dashboard meets the agent and the payment rule, so they need Phases 2 and 3 behind them.
 
-- [ ] The unit tests pass: the steps in order, the sign-off control sending the chosen handler, the control hidden in every other state, and the instructions page with no input, text area or save button
-- [ ] In the browser, with a claim's page open, steps posted through the API appear one by one within two seconds, with no reload, and the status reads `In progress`
-- [ ] Approving CLM-1003 for $3,750.00 through the API shows `Waiting for sign-off` on the queue and on the claim page, which says the payment is waiting and shows the sign-off control
-- [ ] Choosing Dana Whitfield and clicking `Sign off` changes the page to `Decided`, `Signed off by Dana Whitfield` and `Paid $3,750.00`, and `GET /api/claims/CLM-1003` agrees
-- [ ] `#/instructions` shows the same text as `GET /api/instructions`
-- [ ] The end-to-end specs pass: the queue lists 25 claims and opens one, steps appear while the page is open, a held claim is signed off, and the instructions are shown
-- [ ] `npm run check` passes in full
+- [x] The unit tests pass: the steps in order, the sign-off control sending the chosen handler, the control hidden in every other state, and the instructions page with no input, text area or save button
+- [x] In the browser, with a claim's page open, steps posted through the API appear one by one within two seconds, with no reload, and the status reads `In progress`
+- [x] Approving CLM-1003 for $3,750.00 through the API shows `Waiting for sign-off` on the queue and on the claim page, which says the payment is waiting and shows the sign-off control
+- [x] Choosing Dana Whitfield and clicking `Sign off` changes the page to `Decided`, `Signed off by Dana Whitfield` and `Paid $3,750.00`, and `GET /api/claims/CLM-1003` agrees
+- [x] `#/instructions` shows the same text as `GET /api/instructions`
+- [x] The end-to-end specs pass: the queue lists 25 claims and opens one, steps appear while the page is open, a held claim is signed off, and the instructions are shown
+- [x] `npm run check` passes in full
 
 ### Phase 6: The whole pilot, with the real model
 
@@ -212,4 +212,5 @@ Working the whole queue costs a few cents on GPT-6 Luna.
 - **An approval is not finished until it is paid.** The plan had an approval up to the limit become decided at once, and accepted that a claim could be left approved and unpaid. The first run with a real model did exactly that: the model failed after the approval and before the payment, and the claim was stuck. Now such a claim stays in progress until it is paid, so a run that ends in between puts it back in the queue with the approval cleared.
 - **A tool called wrongly no longer ends the run.** A free model called `get_policy` with no policy id, and the code that names each step failed on it. Now the step is named `Call get_policy` with the error as its detail, and the model gets the error back and tries again.
 - **The real-model checks ran on a free model**, as above.
+- **Each step has a number.** `list_steps` and `add_step` return the steps numbered from 1, so the dashboard can show the number and keep each step in place as new ones arrive.
 - **The instructions page came a phase early.** It was built in Phase 4, with the header's link to it, so that no link in that phase led nowhere.

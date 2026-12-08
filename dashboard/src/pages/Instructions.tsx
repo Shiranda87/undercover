@@ -13,7 +13,7 @@ export function Instructions() {
         wording.
       </p>
       <section className="panel">
-        <p className="prose">{data.text}</p>
+        <p className="prose reading">{data.text}</p>
       </section>
     </>
   );

@@ -97,6 +97,20 @@ export interface Customer {
   previous_claims: EarlierClaim[];
 }
 
+export interface Step {
+  number: number;
+  title: string;
+  detail: string;
+  at: string;
+}
+
+export interface Handler {
+  handler_id: string;
+  name: string;
+  role: string;
+  can_approve_over_limit: boolean;
+}
+
 export interface Text {
   text: string;
 }

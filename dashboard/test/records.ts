@@ -93,6 +93,7 @@ export function row(changes: Partial<QueueRow>): QueueRow {
 export function claimRoutes(shown: Claim): Record<string, unknown> {
   return {
     "/api/claims/CLM-1001": shown,
+    "/api/claims/CLM-1001/steps": [],
     "/api/policies/POL-2001": policy,
     "/api/customers/CUS-3001": customer,
   };

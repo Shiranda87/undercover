@@ -53,6 +53,7 @@ def test_steps_are_kept_in_order(client):
     steps = client.get("/api/claims/CLM-1001/steps").json()
     assert steps == added
     assert [step["title"] for step in steps] == [first["title"], second["title"]]
+    assert [step["number"] for step in steps] == [1, 2]
     assert steps[1]["detail"] == "Paid $420.00."
     assert steps[0]["at"].endswith("+00:00")
 

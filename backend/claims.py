@@ -144,7 +144,7 @@ def requeue(connection: sqlite3.Connection, claim_id: str) -> str:
 
 def add_step(
     connection: sqlite3.Connection, claim_id: str, title: str, detail: str
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     """Record one step of the agent's work and return the steps so far."""
     find(connection, claim_id)
     query = "INSERT INTO steps (claim_id, title, detail, at) VALUES (?, ?, ?, ?)"
@@ -152,11 +152,12 @@ def add_step(
     return steps(connection, claim_id)
 
 
-def steps(connection: sqlite3.Connection, claim_id: str) -> list[dict[str, str]]:
-    """Return the steps of the agent's work on a claim, in order."""
+def steps(connection: sqlite3.Connection, claim_id: str) -> list[dict[str, Any]]:
+    """Return the steps of the agent's work on a claim, numbered in order."""
     find(connection, claim_id)
     query = "SELECT title, detail, at FROM steps WHERE claim_id = ? ORDER BY step_id"
-    return [dict(row) for row in connection.execute(query, (claim_id,))]
+    rows = connection.execute(query, (claim_id,))
+    return [{"number": number, **dict(row)} for number, row in enumerate(rows, 1)]
 
 
 def decide(

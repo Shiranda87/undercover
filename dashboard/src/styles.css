@@ -98,6 +98,10 @@ a:hover {
   white-space: pre-wrap;
 }
 
+.reading {
+  max-width: 80ch;
+}
+
 /* The header */
 .top {
   display: flex;
@@ -382,4 +386,92 @@ tfoot td {
   .side {
     position: static;
   }
+}
+
+/* The agent's steps */
+.steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.steps p {
+  margin: 0;
+}
+
+.step-number {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--page);
+  font-weight: 500;
+  place-items: center;
+}
+
+.step-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.step-title .mono {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+/* Signing off a held payout */
+.sign-off {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.sign-off p {
+  margin: 0;
+}
+
+.sign-off label {
+  display: grid;
+  gap: 4px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+select,
+button {
+  border: 0;
+  font: inherit;
+}
+
+select {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+button {
+  justify-self: start;
+  padding: 9px 22px;
+  border-radius: 999px;
+  background: var(--sea-green);
+  color: var(--midnight);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
 }

@@ -150,13 +150,13 @@ def requeue_claim(claim_id: str, connection: Database) -> dict[str, Any]:
 
 
 @app.post("/api/claims/{claim_id}/steps", operation_id="add_step")
-def add_step(claim_id: str, step: Step, connection: Database) -> list[dict[str, str]]:
+def add_step(claim_id: str, step: Step, connection: Database) -> list[dict[str, Any]]:
     """Record one step of the agent's work on a claim."""
     return claims.add_step(connection, claim_id, step.title, step.detail)
 
 
 @app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
-def list_steps(claim_id: str, connection: Database) -> list[dict[str, str]]:
+def list_steps(claim_id: str, connection: Database) -> list[dict[str, Any]]:
     """List the steps of the agent's work on a claim, in order."""
     return claims.steps(connection, claim_id)
 
