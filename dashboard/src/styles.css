@@ -1,0 +1,385 @@
+/* UnderCover's brand, from docs/BRAND.md. */
+:root {
+  --sea-green: #06d6a0;
+  --marigold: #ffc145;
+  --coral: #f78c6b;
+  --cerulean: #118ab2;
+  --raspberry: #ef476f;
+  --midnight: #073b4c;
+  --sea-mist: #cdd8db;
+
+  --page: #f0f4f5;
+  --panel: #ffffff;
+  --ink: var(--midnight);
+  --soft: #4d6d79;
+  /* Sea Green, darkened so that small text reads on a light background. */
+  --accent: #04785a;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #04232e;
+    --panel: #000000;
+    --ink: var(--sea-mist);
+    --soft: #8ea5ad;
+    /* Sea Green, lightened so that small text reads on a dark background. */
+    --accent: #5fe6c1;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+#root {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px 28px 56px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 1.7rem;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+h3 {
+  margin: 18px 0 8px;
+  font-size: 0.95rem;
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.93em;
+  white-space: nowrap;
+}
+
+.soft {
+  color: var(--soft);
+}
+
+.notice {
+  margin-top: 40px;
+  color: var(--soft);
+  text-align: center;
+}
+
+.prose {
+  white-space: pre-wrap;
+}
+
+/* The header */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.wordmark {
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.tagline {
+  color: var(--soft);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.25rem;
+  font-style: italic;
+  font-weight: 400;
+}
+
+nav {
+  display: flex;
+  gap: 4px;
+}
+
+nav a {
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+nav a[aria-current="page"] {
+  background: var(--panel);
+}
+
+/* Panels */
+.panel {
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.inset {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--page);
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* The four states of a claim, in the brand's order of colors */
+.chip {
+  display: inline-block;
+  padding: 2px 11px;
+  border-radius: 999px;
+  color: var(--midnight);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+
+.decided {
+  background: var(--sea-green);
+}
+
+.in_progress {
+  background: var(--marigold);
+}
+
+.waiting_for_sign_off {
+  background: var(--coral);
+}
+
+.waiting {
+  background: var(--cerulean);
+}
+
+.chip.waiting {
+  color: #ffffff;
+}
+
+/* The queue */
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.count {
+  display: grid;
+  gap: 2px;
+}
+
+.count-number {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.count-label {
+  color: var(--soft);
+  font-weight: 500;
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 2px;
+}
+
+th {
+  padding: 4px 12px 8px;
+  color: var(--soft);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+td {
+  padding: 9px 12px;
+  vertical-align: top;
+}
+
+tbody tr:nth-child(odd) td {
+  background: var(--page);
+}
+
+tbody td:first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+tbody td:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+tfoot th {
+  padding-top: 10px;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+tfoot td {
+  padding-top: 10px;
+  font-weight: 500;
+}
+
+.amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.brief {
+  white-space: nowrap;
+}
+
+/* A claim */
+.back {
+  display: inline-block;
+  margin-bottom: 14px;
+}
+
+.claim-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.claim-head p {
+  margin: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.side {
+  position: sticky;
+  top: 16px;
+}
+
+.documents {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.documents p:last-child {
+  margin: 0;
+}
+
+.kind {
+  margin-left: 10px;
+  font-size: 0.85rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 20px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--soft);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.facts.stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.facts.stacked dt {
+  margin-top: 10px;
+  font-size: 0.85rem;
+}
+
+.decision {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.decision .mono {
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .columns,
+  .counts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+  }
+}

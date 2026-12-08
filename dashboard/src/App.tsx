@@ -1,19 +1,40 @@
-import { useEffect, useState } from "react";
+import { useHash } from "./hooks";
+import { Claim } from "./pages/Claim";
+import { Instructions } from "./pages/Instructions";
+import { Queue } from "./pages/Queue";
+
+const INSTRUCTIONS = "#/instructions";
+
+function page(hash: string) {
+  const claimId = /^#\/claims\/(.+)$/.exec(hash)?.[1];
+  if (claimId) return <Claim key={claimId} claimId={claimId} />;
+  if (hash === INSTRUCTIONS) return <Instructions />;
+  return <Queue />;
+}
 
 export function App() {
-  const [status, setStatus] = useState("checking");
-
-  useEffect(() => {
-    void fetch("/api/health")
-      .then((response) => (response.ok ? "up" : "down"))
-      .catch(() => "down")
-      .then(setStatus);
-  }, []);
-
+  const hash = useHash();
+  const onInstructions = hash === INSTRUCTIONS;
   return (
-    <main>
-      <h1>UnderCover</h1>
-      <p>Backend: {status}</p>
-    </main>
+    <>
+      <header className="top">
+        <a className="brand" href="#/">
+          <span className="wordmark">UnderCover</span>
+          <span className="tagline">Travel insurance claims</span>
+        </a>
+        <nav aria-label="Pages">
+          <a href="#/" aria-current={onInstructions ? undefined : "page"}>
+            Queue
+          </a>
+          <a
+            href={INSTRUCTIONS}
+            aria-current={onInstructions ? "page" : undefined}
+          >
+            Instructions
+          </a>
+        </nav>
+      </header>
+      <main>{page(hash)}</main>
+    </>
   );
 }

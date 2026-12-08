@@ -156,15 +156,15 @@ As built: the account has no credit, so OpenRouter refused GPT-6 Luna on its fou
 
 **Why this way:** the four states take the brand's four colors in order of use: decided is Sea Green, in progress is Marigold, waiting for sign-off is Coral and waiting is Cerulean. The decision is shown in words, not color, so a row carries one color code.
 
-- [ ] The dashboard's unit tests pass: the queue's rows and counts, the status labels, money as `$1,250.00`, each section of the claim page, and the hash routes
-- [ ] In the browser at `http://localhost:5173`, after a seed: 25 rows, and the counts read 25 waiting, 0 in progress, 0 waiting for sign-off and 0 decided
-- [ ] Clicking CLM-1001 opens `#/claims/CLM-1001` with the story, 3 items that total $420.00, 4 documents, the Premium plan with the trip's dates, and 1 earlier claim. The browser's back button returns to the queue
-- [ ] With the queue open, approving and paying CLM-1001 through the API changes its row to `Decided` and `Approved $420.00` within three seconds, with no reload
-- [ ] The claim page then shows the decision, the payout, the reason, the policy section and `Paid $420.00`
-- [ ] Brand, checked in the browser: the body is in Instrument Sans, the tagline in Instrument Serif, and claim ids and amounts in JetBrains Mono. The page is `#F0F4F5` with white panels in light mode and `#04232E` with black panels in dark mode. Panels are rounded with no outline, and nothing has a border on one edge. Screenshots of both pages in both modes look right
-- [ ] The labels are plain US English with no exclamation marks
-- [ ] `npm run check:ts` passes with coverage at 80% or more
-- [ ] `npm run e2e` passes on ports 8001 and 5174 while `npm run dev` is running, and the claims in the `npm run dev` database are unchanged afterwards
+- [x] The dashboard's unit tests pass: the queue's rows and counts, the status labels, money as `$1,250.00`, each section of the claim page, and the hash routes
+- [x] In the browser at `http://localhost:5173`, after a seed: 25 rows, and the counts read 25 waiting, 0 in progress, 0 waiting for sign-off and 0 decided
+- [x] Clicking CLM-1001 opens `#/claims/CLM-1001` with the story, 3 items that total $420.00, 4 documents, the Premium plan with the trip's dates, and 1 earlier claim. The browser's back button returns to the queue
+- [x] With the queue open, approving and paying CLM-1001 through the API changes its row to `Decided` and `Approved $420.00` within three seconds, with no reload
+- [x] The claim page then shows the decision, the payout, the reason, the policy section and `Paid $420.00`
+- [x] Brand, checked in the browser: the body is in Instrument Sans, the tagline in Instrument Serif, and claim ids and amounts in JetBrains Mono. The page is `#F0F4F5` with white panels in light mode and `#04232E` with black panels in dark mode. Panels are rounded with no outline, and nothing has a border on one edge. Screenshots of both pages in both modes look right
+- [x] The labels are plain US English with no exclamation marks
+- [x] `npm run check:ts` passes with coverage at 80% or more
+- [x] `npm run e2e` passes on ports 8001 and 5174 while `npm run dev` is running, and the claims in the `npm run dev` database are unchanged afterwards
 
 ### Phase 5: The dashboard: the agent's steps, sign-off and instructions
 
@@ -212,3 +212,4 @@ Working the whole queue costs a few cents on GPT-6 Luna.
 - **An approval is not finished until it is paid.** The plan had an approval up to the limit become decided at once, and accepted that a claim could be left approved and unpaid. The first run with a real model did exactly that: the model failed after the approval and before the payment, and the claim was stuck. Now such a claim stays in progress until it is paid, so a run that ends in between puts it back in the queue with the approval cleared.
 - **A tool called wrongly no longer ends the run.** A free model called `get_policy` with no policy id, and the code that names each step failed on it. Now the step is named `Call get_policy` with the error as its detail, and the model gets the error back and tries again.
 - **The real-model checks ran on a free model**, as above.
+- **The instructions page came a phase early.** It was built in Phase 4, with the header's link to it, so that no link in that phase led nowhere.
