@@ -238,3 +238,13 @@ def test_model_name(monkeypatch):
     assert main.model().model_name == "openai/gpt-6-luna"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert main.model().model_name == "openrouter/free"
+
+
+def test_the_model_waits_out_a_rate_limit_that_resets_each_minute(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    retries = main.model().max_retries
+    assert retries is not None
+    # The client doubles its wait from half a second up to 8 seconds, and may
+    # cut each wait by a quarter.
+    shortest = sum(0.75 * min(0.5 * 2**attempt, 8) for attempt in range(retries))
+    assert shortest > 60

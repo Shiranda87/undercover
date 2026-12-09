@@ -1,6 +1,6 @@
 # Status
 
-The pilot is built from `docs/PLAN.md`: the backend, the UnderCover Agent and the dashboard, and `npm run check` passes. One part of the plan's last phase is open: the agent has worked 10 of the 25 claims with a real model, not all 25. See "What's left".
+The pilot is built from `docs/PLAN.md`: the backend, the UnderCover Agent and the dashboard, and `npm run check` passes. One part of the plan's last phase is open: the run of all 25 claims with the real model has not been checked in full. See "What's left".
 
 ## What's built
 
@@ -20,10 +20,11 @@ The pilot is built from `docs/PLAN.md`: the backend, the UnderCover Agent and th
 
 The agent uses `openai/gpt-6-luna`, which needs credit on the OpenRouter account. Set `MODEL_NAME=openrouter/free` in `.env` to use a free model instead. An account with no credit gets 50 free requests a day, and a claim takes about five.
 
+OpenRouter limits a new account to 20 requests a minute on GPT-6 Luna. When the agent reaches a limit like this it waits and tries again, so a run can pause for up to a minute.
+
 The database is `backend/undercover.db`, or the file named in `UNDERCOVER_DB`.
 
 ## What's left
 
-- The run of the whole queue. On December 8, 2026 the agent worked CLM-1001 to CLM-1010 on `openrouter/free`, and then the day's free allowance ran out. `uv run -m agent` carries on from the first waiting claim. The five open criteria in Phase 6 of `docs/PLAN.md` need that run
-- A run on the default model. The pilot has only been run on free models, because the account has no credit. Their decisions are not a fair test of the instructions: of the ten, two look wrong against the policy wording, CLM-1005 and CLM-1007
+- The check of the whole queue. On December 9, 2026 the agent worked 24 of the 25 claims on `openai/gpt-6-luna`, over two runs, and CLM-1025 was left waiting. The five open criteria in Phase 6 of `docs/PLAN.md` have not been checked against a full run
 - If the agent's process is killed outright while it works a claim, the claim stays in progress. `POST /api/claims/{claim_id}/requeue` puts it back in the queue

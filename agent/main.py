@@ -16,6 +16,9 @@ load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
+# OpenRouter limits requests by the minute. The client waits up to 8 seconds
+# between tries, so this many tries last longer than one minute.
+RETRIES = 14
 STEPS = {
     "get_claim": "Read claim {claim_id}",
     "get_policy": "Read policy {policy_id}",
@@ -36,6 +39,7 @@ def model() -> ChatOpenAI:
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         reasoning_effort=None if name else "low",
+        max_retries=RETRIES,
     )
 
 

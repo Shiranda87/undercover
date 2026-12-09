@@ -200,6 +200,8 @@ Working the whole queue costs a few cents on GPT-6 Luna.
 
 **Where this phase stands, on December 8, 2026:** five criteria are open, and all five need the rest of the queue. The OpenRouter account has no credit, so the run used `MODEL_NAME=openrouter/free`, and the free allowance of 50 requests a day ran out after ten claims, CLM-1001 to CLM-1010. Those ten bear out the payment rule: the two approvals over $1,000.00 were held and the agent's payments refused, and the five at or under it were paid. The other 15 claims are waiting, and `uv run -m agent` carries on from CLM-1011 when the account has credit or the allowance resets.
 
+On December 9, 2026 the account had credit, and the agent worked 24 of the 25 claims on GPT-6 Luna over two runs. The five criteria have not been checked against a full run.
+
 ## Not in this build
 
 - **A score for the agent.** The handlers' decisions in `data/evals/` stay closed to the agent and to me. The report at the end lists the agent's 25 decisions, unscored. Comparing them with the handlers' is a separate request.
@@ -214,6 +216,7 @@ Working the whole queue costs a few cents on GPT-6 Luna.
 - **An approval is not finished until it is paid.** The plan had an approval up to the limit become decided at once, and accepted that a claim could be left approved and unpaid. The first run with a real model did exactly that: the model failed after the approval and before the payment, and the claim was stuck. Now such a claim stays in progress until it is paid, so a run that ends in between puts it back in the queue with the approval cleared.
 - **A tool called wrongly no longer ends the run.** A free model called `get_policy` with no policy id, and the code that names each step failed on it. Now the step is named `Call get_policy` with the error as its detail, and the model gets the error back and tries again.
 - **The real-model checks ran on a free model**, as above. In Phase 6 that model worked ten claims before the day's free allowance ran out, so the run of all 25 is still to do.
+- **The agent waits out a rate limit.** OpenRouter limits a new account to 20 requests a minute on GPT-6 Luna, and the agent makes about 40. The model's client gave up after two quick tries, which ended the run. It now keeps trying for over a minute, so a run pauses at the limit and carries on.
 - **The decision and the steps scroll inside the window.** The real run showed that a long reason pushed the latest steps below the bottom of the window. The column that holds them now stays in view and scrolls on its own.
 - **Each step has a number.** `list_steps` and `add_step` return the steps numbered from 1, so the dashboard can show the number and keep each step in place as new ones arrive.
 - **The instructions page came a phase early.** It was built in Phase 4, with the header's link to it, so that no link in that phase led nowhere.
