@@ -87,7 +87,7 @@ The queue run prints each `work_claim` line as it happens, then the summary.
 
 ### How the criteria are checked
 
-As in the pilot: API calls against `npm run dev` on a freshly seeded database, pages in the browser with the Playwright MCP server, and tests on a stub model. Only the criteria marked "Live" use a real model. Every live run reseeds first and is capped at five claims, as the brief asks. I'll ask before each live run.
+As in the pilot: API calls against a freshly seeded database (during the build, a scratch backend on port 8010 with its own database, so the dev database isn't reseeded without asking), pages in the browser with the Playwright MCP server, and tests on a stub model. Only the criteria marked "Live" use a real model. Every live run reseeds first and is capped at five claims, as the brief asks. I'll ask before each live run.
 
 ## Phase 1: The documents in sections, and failed claims
 
@@ -144,13 +144,13 @@ Build the queue agent, its instructions, the cap, the check for missed claims an
 
 Add the current run and its to-do list to the queue page, the new state, the `source` and `error` steps, "What the agent read" and the two-part instructions page.
 
-- [ ] vitest covers the run panel (no run yet, a run in progress with each to-do status, a finished run with its summary), the Left for a handler tile and chip, `source` and `error` steps, "What the agent read" and the instructions page
-- [ ] e2e: the test starts a run and writes a to-do list through the API. Without a reload, the queue page shows the items, then one ticked off as Done
-- [ ] e2e: a released claim shows the Failed step on its page, and its second release shows Left for a handler
-- [ ] Browser, `/`: the run panel and five state tiles, with chip colors from the design checked with `browser_evaluate`
-- [ ] Browser, `/instructions`: "Running the queue" and "Working a claim", read only
-- [ ] Browser: screenshots of the queue page in light and dark mode follow `BRAND.md`, and `browser_console_messages` shows no errors
-- [ ] `npm run check` passes
+- [x] vitest covers the run panel (no run yet, a run in progress with each to-do status, a finished run with its summary), the Left for a handler tile and chip, `source` and `error` steps, "What the agent read" and the instructions page
+- [x] e2e: the test starts a run and writes a to-do list through the API. Without a reload, the queue page shows the items, then one ticked off as Done
+- [x] e2e: a released claim shows the Failed step on its page, and its second release shows Left for a handler
+- [x] Browser, `/`: the run panel and five state tiles, with chip colors from the design checked with `browser_evaluate`
+- [x] Browser, `/instructions`: "Running the queue" and "Working a claim", read only
+- [x] Browser: screenshots of the queue page in light and dark mode follow `BRAND.md`, and `browser_console_messages` shows no errors
+- [x] `npm run check` passes
 
 ## Phase 6: The live run and the documents
 

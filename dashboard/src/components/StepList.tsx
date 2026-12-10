@@ -11,31 +11,67 @@ export function StepList({ claimId }: Readonly<{ claimId: string }>) {
   const { data: steps, error } = useLoad(load, REFRESH_MS);
 
   return (
-    <section className="panel" aria-labelledby="steps-title">
-      <h2 id="steps-title">Agent at work</h2>
-      {!steps && <Message error={error} />}
-      {steps?.length === 0 && (
+    <>
+      <SourcesPanel steps={steps} />
+      <section className="panel" aria-labelledby="steps-title">
+        <h2 id="steps-title">Agent at work</h2>
+        {!steps && <Message error={error} />}
+        {steps?.length === 0 && (
+          <p className="muted">
+            No steps yet. They appear here as the agent works.
+          </p>
+        )}
+        {steps && steps.length > 0 && (
+          <ol className="steps">
+            {steps.map((step) => (
+              <li key={step.step_id} className={`step step-${step.kind}`}>
+                <span className="step-time small muted">
+                  {time(step.created_at)}
+                </span>
+                <StepBody step={step} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </>
+  );
+}
+
+function SourcesPanel({ steps }: Readonly<{ steps?: Step[] }>) {
+  const sources = (steps ?? []).filter((step) => step.kind === "source");
+  return (
+    <section className="panel" aria-labelledby="sources-title">
+      <h2 id="sources-title">What the agent read</h2>
+      {sources.length === 0 ? (
         <p className="muted">
-          No steps yet. They appear here as the agent works.
+          No sections yet. The parts of the claims manual and the policy wording
+          the agent reads appear here.
         </p>
-      )}
-      {steps && steps.length > 0 && (
-        <ol className="steps">
-          {steps.map((step) => (
-            <li key={step.step_id} className={`step step-${step.kind}`}>
-              <span className="step-time small muted">
-                {time(step.created_at)}
-              </span>
-              <StepBody step={step} />
-            </li>
+      ) : (
+        <ul className="sources">
+          {sources.map((step) => (
+            <li key={step.step_id}>{step.content}</li>
           ))}
-        </ol>
+        </ul>
       )}
     </section>
   );
 }
 
 function StepBody({ step }: Readonly<{ step: Step }>) {
+  if (step.kind === "source")
+    return (
+      <p>
+        <span className="step-label">Read</span> {step.content}
+      </p>
+    );
+  if (step.kind === "error")
+    return (
+      <p>
+        <span className="step-label">Failed</span> {step.content}
+      </p>
+    );
   if (step.kind === "tool_call")
     return (
       <p>

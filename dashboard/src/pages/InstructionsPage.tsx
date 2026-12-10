@@ -15,7 +15,7 @@ export function InstructionsPage() {
       </p>
       {data ? (
         <>
-          <section className="panel" aria-labelledby="queue-title">
+          <section className="panel stacked" aria-labelledby="queue-title">
             <h2 id="queue-title">Running the queue</h2>
             <pre className="instructions">{data.queue}</pre>
           </section>

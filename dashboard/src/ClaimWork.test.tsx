@@ -232,3 +232,50 @@ it("shows why a sign-off was refused", async () => {
     "Claim CLM-1002 is not waiting for sign-off",
   );
 });
+
+it("shows what the agent read, and a failed attempt", async () => {
+  const at = { thread_id: "t-1", created_at: decidedAt };
+  showClaim({ ...claim, status: "waiting", attempts: 1 }, [
+    {
+      ...at,
+      step_id: 1,
+      kind: "source",
+      content: "Claims manual, section 9: Repeat claims",
+    },
+    {
+      ...at,
+      step_id: 2,
+      kind: "source",
+      content: "Policy wording, section 5: Baggage",
+    },
+    { ...at, step_id: 3, kind: "error", content: "TimeoutError: timed out" },
+  ]);
+  const heading = await screen.findByRole("heading", {
+    name: "What the agent read",
+  });
+  const sources = within(heading.closest("section") ?? document.body);
+  expect(
+    (await sources.findAllByRole("listitem")).map((item) => item.textContent),
+  ).toEqual([
+    "Claims manual, section 9: Repeat claims",
+    "Policy wording, section 5: Baggage",
+  ]);
+  expect(screen.getAllByText("Read")).toHaveLength(2);
+  expect(screen.getByText("Failed")).toBeDefined();
+  expect(screen.getByText("TimeoutError: timed out")).toBeDefined();
+});
+
+it("says when the agent hasn't read anything yet", async () => {
+  showClaim(claim);
+  expect(await screen.findByText(/No sections yet/)).toBeDefined();
+});
+
+it("says when a claim is back in the queue or left for a handler", async () => {
+  showClaim({ ...claim, status: "waiting", attempts: 1 });
+  expect(await screen.findByText(/back in the queue/)).toBeDefined();
+  cleanup();
+  showClaim({ ...claim, status: "needs_handler", attempts: 2 });
+  expect(
+    await screen.findByText(/left for a handler\. Its steps/),
+  ).toBeDefined();
+});
