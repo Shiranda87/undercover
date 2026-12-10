@@ -25,7 +25,7 @@ When asked to implement the plan, as in "Please implement the plan for the pilot
 
 1. Build it, with tests.
 2. Check every success criterion and fix whatever fails.
-3. Review the phase's diff (`git diff`) as a reviewer of a pull request would, against `docs/CODE_STANDARDS.md` and the design in the plan, and fix what you find. Passing checks are not a review. Look in particular for:
+3. Have a fresh subagent review the phase's diff (`git diff`). It must not be the agent that wrote the code: give it `docs/CODE_STANDARDS.md`, the design in the plan and the diff, and ask it to review as a strict senior engineer deciding whether to approve a pull request. Fix everything it would block on, and have a fresh subagent review again if the fixes were large. Passing checks are not a review. The reviewer looks in particular for:
    - URLs, paths or calls to another service outside its client module (`grep -rnE "[\"'\`]/api" agent dashboard/src backend` should find only the base URL in each client module and the prefix in `backend/main.py`, apart from tests)
    - a second way of doing something the code already does
    - a module importing a helper from a module that doesn't own it
@@ -36,7 +36,7 @@ When asked to implement the plan, as in "Please implement the plan for the pilot
 4. Tick off its criteria in `docs/PLAN.md` and update `docs/STATUS.md`.
 5. Commit. The pre-commit hook runs the checks; if it fails, fix the problem and commit again.
 
-When the last phase is done, review the whole change since the plan started in the same way, run `npm run check` and report the results, with what the review found and fixed.
+When the last phase is done, have a fresh subagent review the whole change since the plan started in the same way, run `npm run check` and report the results, with what the review found and fixed.
 
 ## Rules
 
