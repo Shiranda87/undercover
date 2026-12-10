@@ -2,15 +2,17 @@
 
 The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 
-The agent's harness in `docs/PLAN_HARNESS.md` is in progress: phases 1 to 3 are done. The backend serves the claims manual and the policy wording by section (`list_sections`, `read_section`, `search_documents`), and `release_claim` puts a claim that failed before its decision back in the queue, or leaves it for a handler (`needs_handler`) after its second failure. A run of the queue (`start_run`, `get_current_run`, `update_todos`, `finish_run`) holds its cap, its to-do list and its summary, and starting one releases any claim an earlier run left in progress. `get_instructions` returns two sets, `queue` and `claim`, from `backend/instructions_queue.md` and `backend/instructions_claim.md`, without the policy wording.
+The agent's harness in `docs/PLAN_HARNESS.md` is in progress: phases 1 to 4 are done. The backend serves the claims manual and the policy wording by section (`list_sections`, `read_section`, `search_documents`), and `release_claim` puts a claim that failed before its decision back in the queue, or leaves it for a handler (`needs_handler`) after its second failure. A run of the queue (`start_run`, `get_current_run`, `update_todos`, `finish_run`) holds its cap, its to-do list and its summary, and starting one releases any claim an earlier run left in progress. `get_instructions` returns two sets, `queue` and `claim`, from `backend/instructions_queue.md` and `backend/instructions_claim.md`, without the policy wording.
 
 The claim agent now looks up the manual and the wording with `list_sections`, `read_section` and `search_documents`, and records each section it reads as a `source` step. It runs on `deepseek/deepseek-v4.1-flash` with low reasoning effort unless `MODEL_NAME` is set, retries provider errors and stops after 40 model calls. `work_claim` wraps it: a claim that fails before its decision is released, and an approval within the limit that wasn't paid is paid once. `uv run -m agent CLM-1001` goes through `work_claim`.
+
+The queue agent (`agent/queue_agent.py`) runs the queue: `uv run -m agent` works every waiting claim and `uv run -m agent --max 5` at most five. It writes the run's to-do list with `update_todos`, hands each claim to `work_claim`, and finishes with `finish_run`. The cap is enforced in code, a failed claim is tried again after the others, and a middleware check sends the agent back to work if it stops with claims still to work.
 
 ## Running it
 
 - `npm run dev` starts the backend on port 8000 and the dashboard on http://localhost:5173.
 - `uv run -m backend.seed` rebuilds the database from `data/`, putting every claim back in the queue.
-- `uv run -m agent` works every waiting claim in queue order and prints each decision, then a count. `uv run -m agent CLM-1001` works one claim. Both use the real model through OpenRouter.
+- `uv run -m agent` runs the queue agent over every waiting claim, `uv run -m agent --max 5` caps the run at five claims, and `uv run -m agent CLM-1001` works one claim. Each prints one line per claim, and a queue run ends with its summary. All use the real model through OpenRouter.
 
 ## Built
 

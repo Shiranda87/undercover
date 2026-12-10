@@ -130,15 +130,15 @@ Give the claim agent its new tools, its instructions, `source` steps, middleware
 
 Build the queue agent, its instructions, the cap, the check for missed claims and the new command line.
 
-- [ ] `backend/instructions_queue.md` is written, with no claim ids and nothing from `data/evals/`
-- [ ] Stub model test, a whole run: the queue stub lists three waiting claims, writes three to-dos, works them in the order it chooses (CLM-1003 first), ticks each one off and finishes. The run's to-do list ends with all three `done`, the summary is stored, and each claim has its own thread id and steps
-- [ ] Stub model test, the cap: with `--max 2` and three waiting claims, a third `work_claim` is refused with a message about the cap. The third claim stays `waiting`, and the missed-claims check doesn't ask for it
-- [ ] Stub model test, a failure doesn't stop the run: one claim's stub raises, the run carries on to the next claim, and the failed claim is back in the queue
-- [ ] Stub model test, tried again: the missed-claims check sees the released claim, the queue stub works it again and it is decided. Only two different claims count towards a cap of 2
-- [ ] Stub model test, failed twice: a claim that fails on both tries ends `needs_handler`, and its to-do is `left_for_handler`
-- [ ] Stub model test, the check for missed claims: a queue stub that tries to finish with a claim still waiting under its cap is sent back with a message naming it, and `finish_run` refuses until it is worked
-- [ ] Command line tests: `uv run -m agent --max 5` passes the cap, `uv run -m agent CLM-1001` goes through `work_claim`, and the queue run prints one line per claim and then the summary
-- [ ] `npm run check` passes
+- [x] `backend/instructions_queue.md` is written, with no claim ids and nothing from `data/evals/`
+- [x] Stub model test, a whole run: the queue stub lists three waiting claims, writes three to-dos, works them in the order it chooses (CLM-1003 first), ticks each one off and finishes. The run's to-do list ends with all three `done`, the summary is stored, and each claim has its own thread id and steps
+- [x] Stub model test, the cap: with `--max 2` and three waiting claims, a third `work_claim` is refused with a message about the cap. The third claim stays `waiting`, and the missed-claims check doesn't ask for it
+- [x] Stub model test, a failure doesn't stop the run: one claim's stub raises, the run carries on to the next claim, and the failed claim is back in the queue
+- [x] Stub model test, tried again: the missed-claims check sees the released claim, the queue stub works it again and it is decided. Only two different claims count towards a cap of 2
+- [x] Stub model test, failed twice: a claim that fails on both tries ends `needs_handler`, and its to-do is `left_for_handler`
+- [x] Stub model test, the check for missed claims: a queue stub that tries to finish with a claim still waiting under its cap is sent back with a message naming it, and `finish_run` refuses until it is worked
+- [x] Command line tests: `uv run -m agent --max 5` passes the cap, `uv run -m agent CLM-1001` goes through `work_claim`, and the queue run prints one line per claim and then the summary
+- [x] `npm run check` passes
 
 ## Phase 5: The dashboard
 
