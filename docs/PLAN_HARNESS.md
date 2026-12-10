@@ -116,15 +116,15 @@ Add the `runs` table and `start_run`, `get_current_run`, `update_todos` and `fin
 
 Give the claim agent its new tools, its instructions, `source` steps, middleware and the new default model. Add `work_claim`.
 
-- [ ] `backend/instructions_claim.md` is written from the wording and the manual. `grep -rn "CLM-" backend/instructions_*.md` finds nothing
-- [ ] A pytest test checks that the claim agent's tools are exactly the eight above, each named after a backend operation
-- [ ] Stub model test: the stub searches for "repeat", reads manual section 9 and wording section 3, then decides and pays. The claim has two `source` steps reading "Claims manual, section 9: Repeat claims" and "Policy wording, section 3: Trip Delay"
-- [ ] Stub model test: the system prompt is the `claim` instructions from the backend
-- [ ] Stub model test, failure: a stub that raises before deciding makes `work_claim` return `failed, back in the queue`, and the claim is `waiting` with `attempts` 1. A second failure returns `failed twice, left for a handler`, and the claim is `needs_handler`
-- [ ] Stub model test: a stub that approves 420.00 within the limit and then raises leaves the claim decided and paid once, with no second decision
-- [ ] Stub model test: a provider error on the first call is retried by the middleware, and the claim is decided
-- [ ] `test_model_name`: the default is `deepseek/deepseek-v4.1-flash`, and `MODEL_NAME` still overrides it
-- [ ] `npm run check` passes
+- [x] `backend/instructions_claim.md` is written from the wording and the manual. `grep -rn "CLM-" backend/instructions_*.md` finds nothing
+- [x] A pytest test checks that the claim agent's tools are exactly the eight above, each named after a backend operation
+- [x] Stub model test: the stub searches for "repeat", reads manual section 9 and wording section 3, then decides and pays. The claim has two `source` steps reading "Claims manual, section 9: Repeat claims" and "Policy wording, section 3: Trip Delay"
+- [x] Stub model test: the system prompt is the `claim` instructions from the backend
+- [x] Stub model test, failure: a stub that raises before deciding makes `work_claim` return `failed, back in the queue`, and the claim is `waiting` with `attempts` 1. A second failure returns `failed twice, left for a handler`, and the claim is `needs_handler`
+- [x] Stub model test: a stub that approves 420.00 within the limit and then raises leaves the claim decided and paid once, with no second decision
+- [x] Stub model test: a provider error on the first call is retried by the middleware, and the claim is decided
+- [x] `test_model_name`: the default is `deepseek/deepseek-v4.1-flash`, and `MODEL_NAME` still overrides it
+- [x] `npm run check` passes
 
 ## Phase 4: The queue agent
 

@@ -47,6 +47,26 @@ def get_claim_history(customer_id: str) -> str:
 
 
 @tool
+def list_sections(document: Literal["manual", "wording"]) -> str:
+    """List the numbered sections of the claims manual or the policy wording."""
+    return reply(request("GET", f"/api/documents/{document}/sections"))
+
+
+@tool
+def read_section(document: Literal["manual", "wording"], number: int) -> str:
+    """Read one section of the claims manual or the policy wording in full."""
+    return reply(request("GET", f"/api/documents/{document}/sections/{number}"))
+
+
+@tool
+def search_documents(query: str) -> str:
+    """Find the sections of the manual and the wording that hold every word."""
+    with backend() as client:
+        response = client.get("/api/documents/search", params={"query": query})
+    return reply(response)
+
+
+@tool
 def record_decision(
     claim_id: str,
     decision: Literal["approve", "decline", "refer"],
@@ -70,4 +90,13 @@ def pay_claim(claim_id: str, amount: float) -> str:
     return reply(request("POST", f"/api/claims/{claim_id}/payment", {"amount": amount}))
 
 
-TOOLS = [get_claim, get_policy, get_claim_history, record_decision, pay_claim]
+TOOLS = [
+    get_claim,
+    get_policy,
+    get_claim_history,
+    list_sections,
+    read_section,
+    search_documents,
+    record_decision,
+    pay_claim,
+]

@@ -37,7 +37,7 @@ def decide(claim_id, decision, payout, *extra):
 
 def test_work_queue_with_a_stub_model(monkeypatch, capsys, client, three_waiting):
     stub = StubModel(
-        messages=iter(
+        replies=iter(
             decide(
                 "CLM-1001",
                 "approve",
