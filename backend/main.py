@@ -22,6 +22,10 @@ from backend.models import (
     PaymentRequest,
     Policy,
     PreviousClaim,
+    ReleaseRequest,
+    SearchResult,
+    Section,
+    SectionSummary,
     SignOffRequest,
     StartRequest,
     Step,
@@ -29,6 +33,7 @@ from backend.models import (
 )
 
 INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+MAX_ATTEMPTS = 2
 
 
 @asynccontextmanager
@@ -103,6 +108,7 @@ def to_claim(row: sqlite3.Row) -> Claim:
             "status": row["status"],
             "customer_name": row["customer_name"],
             "thread_id": row["thread_id"],
+            "attempts": row["attempts"],
             "decision": decision,
             "payment": payment,
         }
@@ -171,6 +177,64 @@ def get_instructions(db: Database) -> Instructions:
     return Instructions(text=f"{INSTRUCTIONS.read_text(encoding='utf-8')}\n{wording}")
 
 
+DOCUMENT_TITLES = {"manual": "Claims manual", "wording": "Policy wording"}
+
+
+def check_document(document: str) -> None:
+    """Raise a 404 unless the document is the manual or the wording."""
+    if document not in DOCUMENT_TITLES:
+        raise HTTPException(404, f"Document {document} not found")
+
+
+@app.get("/api/documents/search", operation_id="search_documents")
+def search_documents(query: str, db: Database) -> list[SearchResult]:
+    """Find the sections of the manual and the wording that hold every word."""
+    words = query.lower().split()
+    results = []
+    for row in db.execute("SELECT * FROM documents ORDER BY document, number"):
+        text = row["text"].lower()
+        if words and all(word in text for word in words):
+            lines = [
+                line
+                for line in row["text"].splitlines()
+                if any(word in line.lower() for word in words)
+            ]
+            results.append(
+                SearchResult(
+                    document=row["document"],
+                    number=row["number"],
+                    title=row["title"],
+                    lines=lines,
+                )
+            )
+    return results
+
+
+@app.get("/api/documents/{document}/sections", operation_id="list_sections")
+def list_sections(document: str, db: Database) -> list[SectionSummary]:
+    """List the numbered sections of the claims manual or the policy wording."""
+    check_document(document)
+    rows = db.execute(
+        "SELECT document, number, title FROM documents WHERE document = ?"
+        " ORDER BY number",
+        (document,),
+    ).fetchall()
+    return [SectionSummary(**dict(row)) for row in rows]
+
+
+@app.get("/api/documents/{document}/sections/{number}", operation_id="read_section")
+def read_section(document: str, number: int, db: Database) -> Section:
+    """Read one section of the claims manual or the policy wording in full."""
+    check_document(document)
+    row = db.execute(
+        "SELECT * FROM documents WHERE document = ? AND number = ?",
+        (document, number),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, f"Section {number} of {document} not found")
+    return Section(**dict(row))
+
+
 @app.get("/api/handlers", operation_id="list_handlers")
 def list_handlers(db: Database) -> list[Handler]:
     """List the claims handlers."""
@@ -190,18 +254,47 @@ def start_claim(claim_id: str, request: StartRequest, db: Database) -> Claim:
     return to_claim(find_claim(db, claim_id))
 
 
-@app.post("/api/claims/{claim_id}/steps", operation_id="record_step")
-def record_step(claim_id: str, request: StepRequest, db: Database) -> Step:
-    """Record one step of the agent's work on a claim."""
+def add_step(db: sqlite3.Connection, claim_id: str, kind: str, content: str) -> Step:
+    """Add one step to a started claim, under its current thread."""
     thread_id = find_claim(db, claim_id)["thread_id"]
     if thread_id is None:
         raise HTTPException(409, f"Claim {claim_id} has not been started")
     row = db.execute(
         "INSERT INTO steps (claim_id, thread_id, kind, content, created_at)"
         " VALUES (?, ?, ?, ?, ?) RETURNING *",
-        (claim_id, thread_id, request.kind, request.content, now()),
+        (claim_id, thread_id, kind, content, now()),
     ).fetchone()
     return Step(**dict(row))
+
+
+def release(db: sqlite3.Connection, claim_id: str, reason: str) -> None:
+    """Put a failed claim back in the queue, or leave it for a handler."""
+    claim = find_claim(db, claim_id)
+    if claim["status"] != "in_progress" or claim["decision"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} is not in progress undecided")
+    add_step(db, claim_id, "error", reason)
+    attempts = claim["attempts"] + 1
+    db.execute(
+        "UPDATE claims SET status = ?, attempts = ? WHERE claim_id = ?",
+        (
+            "needs_handler" if attempts >= MAX_ATTEMPTS else "waiting",
+            attempts,
+            claim_id,
+        ),
+    )
+
+
+@app.post("/api/claims/{claim_id}/release", operation_id="release_claim")
+def release_claim(claim_id: str, request: ReleaseRequest, db: Database) -> Claim:
+    """Put a claim that failed before its decision back in the queue."""
+    release(db, claim_id, request.reason)
+    return to_claim(find_claim(db, claim_id))
+
+
+@app.post("/api/claims/{claim_id}/steps", operation_id="record_step")
+def record_step(claim_id: str, request: StepRequest, db: Database) -> Step:
+    """Record one step of the agent's work on a claim."""
+    return add_step(db, claim_id, request.kind, request.content)
 
 
 @app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")

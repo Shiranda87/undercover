@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -35,7 +36,8 @@ CREATE TABLE claims (
     customer_id TEXT NOT NULL REFERENCES customers,
     record TEXT NOT NULL,
     status TEXT NOT NULL,
-    thread_id TEXT
+    thread_id TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE decisions (
     claim_id TEXT PRIMARY KEY REFERENCES claims,
@@ -59,9 +61,17 @@ CREATE TABLE steps (
     content TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE documents (
+    document TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (document, number)
+);
 CREATE VIEW claim_view AS
 SELECT
     claims.claim_id, claims.record, claims.status, claims.thread_id,
+    claims.attempts,
     customers.name AS customer_name,
     decisions.decision, decisions.payout, decisions.section, decisions.reason,
     decisions.decided_at,
@@ -88,6 +98,20 @@ def connect() -> sqlite3.Connection:
 def load(name: str) -> Any:
     """Read one of the JSON files in data/."""
     return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+DOCUMENTS = {"manual": "claims_manual.md", "wording": "policy_wording.md"}
+HEADING = re.compile(r"^## (\d+)\. (.+)$", re.MULTILINE)
+
+
+def sections(text: str) -> list[tuple[int, str, str]]:
+    """Split a document into its numbered sections: number, title and text."""
+    headings = list(HEADING.finditer(text))
+    ends = [h.start() for h in headings[1:]] + [len(text)]
+    return [
+        (int(h[1]), h[2], text[h.start() : end].strip())
+        for h, end in zip(headings, ends, strict=True)
+    ]
 
 
 def seed(path: Path) -> dict[str, int]:
@@ -121,9 +145,15 @@ def seed(path: Path) -> dict[str, int]:
             [(p["policy_id"], json.dumps(p)) for p in policies],
         )
         connection.executemany(
-            "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL)",
+            "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL, 0)",
             [(c["claim_id"], c["customer_id"], json.dumps(c)) for c in claims],
         )
+        for document, name in DOCUMENTS.items():
+            text = (DATA / name).read_text(encoding="utf-8")
+            connection.executemany(
+                "INSERT INTO documents VALUES (?, ?, ?, ?)",
+                [(document, *section) for section in sections(text)],
+            )
     return {
         "claims": len(claims),
         "policies": len(policies),

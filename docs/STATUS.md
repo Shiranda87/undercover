@@ -2,6 +2,8 @@
 
 The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 
+The agent's harness in `docs/PLAN_HARNESS.md` is in progress: phase 1 is done. The backend serves the claims manual and the policy wording by section (`list_sections`, `read_section`, `search_documents`), and `release_claim` puts a claim that failed before its decision back in the queue, or leaves it for a handler (`needs_handler`) after its second failure.
+
 ## Running it
 
 - `npm run dev` starts the backend on port 8000 and the dashboard on http://localhost:5173.

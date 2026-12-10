@@ -4,9 +4,11 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
+Status = Literal[
+    "waiting", "in_progress", "waiting_for_sign_off", "decided", "needs_handler"
+]
 DecisionKind = Literal["approve", "decline", "refer"]
-StepKind = Literal["tool_call", "tool_result", "message"]
+StepKind = Literal["tool_call", "tool_result", "message", "source", "error"]
 
 
 class Item(BaseModel):
@@ -63,6 +65,7 @@ class Claim(BaseModel):
     documents: list[Document]
     status: Status
     thread_id: str | None
+    attempts: int
     decision: Decision | None
     payment: Payment | None
 
@@ -111,12 +114,30 @@ class Step(BaseModel):
     created_at: str
 
 
+class SectionSummary(BaseModel):
+    document: str
+    number: int
+    title: str
+
+
+class Section(SectionSummary):
+    text: str
+
+
+class SearchResult(SectionSummary):
+    lines: list[str]
+
+
 class Instructions(BaseModel):
     text: str
 
 
 class StartRequest(BaseModel):
     thread_id: str = Field(min_length=1)
+
+
+class ReleaseRequest(BaseModel):
+    reason: str = Field(min_length=1, description="Why the attempt failed")
 
 
 class StepRequest(BaseModel):

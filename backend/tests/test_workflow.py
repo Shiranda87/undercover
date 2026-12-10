@@ -213,3 +213,35 @@ def test_list_handlers(client):
         "Priya Raman",
     ]
     assert all(h["can_approve_over_limit"] for h in handlers)
+
+
+def release(client, claim_id, reason="The model timed out"):
+    return client.post(f"/api/claims/{claim_id}/release", json={"reason": reason})
+
+
+def test_release_puts_a_claim_back_then_leaves_it_for_a_handler(client):
+    start(client, "CLM-1001")
+    response = release(client, "CLM-1001")
+    assert response.status_code == 200
+    assert response.json()["status"] == "waiting"
+    assert response.json()["attempts"] == 1
+    steps = client.get("/api/claims/CLM-1001/steps").json()
+    assert [(s["kind"], s["content"]) for s in steps] == [
+        ("error", "The model timed out")
+    ]
+
+    start(client, "CLM-1001")
+    response = release(client, "CLM-1001", "The provider returned 502")
+    assert response.json()["status"] == "needs_handler"
+    assert response.json()["attempts"] == 2
+    assert start(client, "CLM-1001").status_code == 409
+
+
+def test_release_needs_an_undecided_claim_in_progress(client):
+    assert release(client, "CLM-1001").status_code == 409
+    assert release(client, "CLM-9999").status_code == 404
+    start(client, "CLM-1001")
+    decide(client, "CLM-1001", "decline", 0)
+    assert release(client, "CLM-1001").status_code == 409
+    start(client, "CLM-1002")
+    assert release(client, "CLM-1002", "").status_code == 422
