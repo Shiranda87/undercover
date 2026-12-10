@@ -2,8 +2,7 @@
 
 import argparse
 
-from agent.main import work_claim
-from agent.queue_agent import work_queue
+from agent.harness import run_queue, work_claim
 
 
 def main(args: list[str] | None = None) -> None:
@@ -15,7 +14,7 @@ def main(args: list[str] | None = None) -> None:
     if options.claim_id:
         print(work_claim(options.claim_id))
     else:
-        work_queue(options.max)
+        run_queue(options.max)
 
 
 if __name__ == "__main__":

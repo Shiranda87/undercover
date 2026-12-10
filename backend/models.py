@@ -114,8 +114,12 @@ class Step(BaseModel):
     created_at: str
 
 
+DocumentName = Literal["manual", "wording"]
+
+
 class SectionSummary(BaseModel):
-    document: str
+    document: DocumentName
+    document_title: str
     number: int
     title: str
 

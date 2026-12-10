@@ -138,8 +138,10 @@ export class ApiError extends Error {
   }
 }
 
+const BASE_URL = "/api";
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
+  const response = await fetch(`${BASE_URL}${path}`, init);
   if (!response.ok) {
     const body = (await response.json()) as { detail?: unknown };
     const detail =
@@ -157,28 +159,27 @@ function post<T>(path: string, body: object): Promise<T> {
   });
 }
 
-const claimPath = (claimId: string) =>
-  `/api/claims/${encodeURIComponent(claimId)}`;
+const claimPath = (claimId: string) => `/claims/${encodeURIComponent(claimId)}`;
 
 export const api = {
-  listClaims: () => request<ClaimSummary[]>("/api/claims"),
+  listClaims: () => request<ClaimSummary[]>("/claims"),
   getClaim: (claimId: string) => request<Claim>(claimPath(claimId)),
   listSteps: (claimId: string) =>
     request<Step[]>(`${claimPath(claimId)}/steps`),
   getPolicy: (policyId: string) =>
-    request<Policy>(`/api/policies/${encodeURIComponent(policyId)}`),
+    request<Policy>(`/policies/${encodeURIComponent(policyId)}`),
   getClaimHistory: (customerId: string) =>
     request<PreviousClaim[]>(
-      `/api/customers/${encodeURIComponent(customerId)}/claims`,
+      `/customers/${encodeURIComponent(customerId)}/claims`,
     ),
-  getInstructions: () => request<Instructions>("/api/instructions"),
+  getInstructions: () => request<Instructions>("/instructions"),
   // Before the first run the backend answers 404, which is no run yet.
   getCurrentRun: () =>
-    request<Run>("/api/runs/current").catch((error: unknown) => {
+    request<Run>("/runs/current").catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }),
-  listHandlers: () => request<Handler[]>("/api/handlers"),
+  listHandlers: () => request<Handler[]>("/handlers"),
   signOff: (claimId: string, handlerId: string) =>
     post<Claim>(`${claimPath(claimId)}/sign-off`, { handler_id: handlerId }),
 };

@@ -95,8 +95,13 @@ it("says when a claim doesn't exist, and stops asking for it", async () => {
   const fetchMock = stubApi({});
   renderAt("/claims/CLM-9999");
   expect(await screen.findByText("Claim not found")).toBeDefined();
+  const asked = fetchMock.mock.calls.map(([path]) => path);
+  expect(asked.toSorted((a, b) => a.localeCompare(b))).toEqual([
+    "/api/claims/CLM-9999",
+    "/api/claims/CLM-9999/steps",
+  ]);
   await vi.advanceTimersByTimeAsync(5000);
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
   vi.useRealTimers();
 });
 

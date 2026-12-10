@@ -5,6 +5,7 @@ import { StatusChip } from "../components/Chips";
 import { DecisionPanel } from "../components/DecisionPanel";
 import { Message } from "../components/Message";
 import { HistoryPanel, PolicyPanel } from "../components/PolicyPanels";
+import { SourcesPanel } from "../components/SourcesPanel";
 import { StepList } from "../components/StepList";
 import { date, label, money } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
@@ -13,6 +14,8 @@ export function ClaimPage() {
   const { claimId = "" } = useParams();
   const load = useCallback(() => api.getClaim(claimId), [claimId]);
   const { data: claim, error, reload } = useLoad(load, REFRESH_MS);
+  const loadSteps = useCallback(() => api.listSteps(claimId), [claimId]);
+  const steps = useLoad(loadSteps, REFRESH_MS);
 
   if (!claim) {
     if (error instanceof ApiError && error.status === 404)
@@ -35,7 +38,8 @@ export function ClaimPage() {
         </div>
         <div className="column">
           <DecisionPanel claim={claim} onSignedOff={reload} />
-          <StepList claimId={claim.claim_id} />
+          <SourcesPanel steps={steps.data} />
+          <StepList steps={steps.data} error={steps.error} />
           <PolicyPanel policyId={claim.policy_id} />
           <HistoryPanel customerId={claim.customer_id} />
         </div>

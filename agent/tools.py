@@ -1,69 +1,54 @@
-"""The agent's tools, each named after the backend operation it calls."""
+"""Every tool the agents use, each named after the backend operation it calls.
+
+A refused call raises api.ApiError, which the harness hands back to the model.
+"""
 
 from typing import Any, Literal
 
-import httpx
+from langchain.tools import ToolRuntime
 from langchain_core.tools import tool
+from pydantic import BaseModel
 
-BACKEND_URL = "http://localhost:8000"
+from agent import api
+from agent.context import RunContext
 
-
-def backend() -> httpx.Client:
-    """Return a client for the UnderCover backend."""
-    return httpx.Client(base_url=BACKEND_URL, timeout=30)
-
-
-def request(
-    method: str, path: str, body: dict[str, Any] | None = None
-) -> httpx.Response:
-    """Send one request to the backend."""
-    with backend() as client:
-        return client.request(method, path, json=body)
-
-
-def reply(response: httpx.Response) -> str:
-    """Give the model the backend's answer, or its reason for refusing."""
-    if response.is_success:
-        return response.text
-    return f"Refused with status {response.status_code}: {response.text}"
+Document = Literal["manual", "wording"]
 
 
 @tool
-def get_claim(claim_id: str) -> str:
+def get_claim(claim_id: str) -> Any:
     """Get one claim in full: the story, the items claimed and the documents."""
-    return reply(request("GET", f"/api/claims/{claim_id}"))
+    return api.get_claim(claim_id)
 
 
 @tool
-def get_policy(policy_id: str) -> str:
+def get_policy(policy_id: str) -> Any:
     """Get a policy: the plan, add-ons, purchase date, trip and travelers."""
-    return reply(request("GET", f"/api/policies/{policy_id}"))
+    return api.get_policy(policy_id)
 
 
 @tool
-def get_claim_history(customer_id: str) -> str:
+def get_claim_history(customer_id: str) -> Any:
     """Get a customer's earlier claims, with the outcome and the amount paid."""
-    return reply(request("GET", f"/api/customers/{customer_id}/claims"))
+    return api.get_claim_history(customer_id)
 
 
 @tool
-def list_sections(document: Literal["manual", "wording"]) -> str:
+def list_sections(document: Document) -> Any:
     """List the numbered sections of the claims manual or the policy wording."""
-    return reply(request("GET", f"/api/documents/{document}/sections"))
+    return api.list_sections(document)
 
 
 @tool
-def read_section(document: Literal["manual", "wording"], number: int) -> str:
+def read_section(document: Document, number: int) -> Any:
     """Read one section of the claims manual or the policy wording in full."""
-    return reply(request("GET", f"/api/documents/{document}/sections/{number}"))
+    return api.read_section(document, number)
 
 
 @tool
-def search_documents(query: str) -> str:
+def search_documents(query: str) -> Any:
     """Find the sections of the manual and the wording that hold every word."""
-    with backend() as client:
-        response = client.get("/api/documents/search", params={"query": query})
-    return reply(response)
+    return api.search_documents(query)
 
 
 @tool
@@ -73,24 +58,18 @@ def record_decision(
     payout: float,
     section: str,
     reason: str,
-) -> str:
+) -> Any:
     """Record the decision on a claim; an approval over the limit waits for sign-off."""
-    body = {
-        "decision": decision,
-        "payout": payout,
-        "section": section,
-        "reason": reason,
-    }
-    return reply(request("POST", f"/api/claims/{claim_id}/decision", body))
+    return api.record_decision(claim_id, decision, payout, section, reason)
 
 
 @tool
-def pay_claim(claim_id: str, amount: float) -> str:
+def pay_claim(claim_id: str, amount: float) -> Any:
     """Pay an approved claim its payout, unless it needs a handler's sign-off."""
-    return reply(request("POST", f"/api/claims/{claim_id}/payment", {"amount": amount}))
+    return api.pay_claim(claim_id, amount)
 
 
-TOOLS = [
+CLAIM_TOOLS = [
     get_claim,
     get_policy,
     get_claim_history,
@@ -100,3 +79,57 @@ TOOLS = [
     record_decision,
     pay_claim,
 ]
+
+
+class Todo(BaseModel):
+    content: str
+    status: Literal["to_do", "in_progress", "done", "left_for_handler"]
+
+
+@tool("list_claims")
+def list_waiting_claims(runtime: ToolRuntime[RunContext]) -> str:
+    """List the claims waiting in the queue, and how many more this run may start."""
+    waiting = [
+        f"{c['claim_id']}  {c['claim_type']}  ${c['amount_claimed']:,.2f}"
+        f"  submitted {c['submitted_on']}  {c['summary']}"
+        for c in api.list_claims()
+        if c["status"] == "waiting"
+    ]
+    if not waiting:
+        return "No claims are waiting."
+    context = runtime.context
+    room = context.max_claims - len(context.tried)
+    return "\n".join([*waiting, f"This run may start {room} more claims."])
+
+
+@tool
+def update_todos(todos: list[Todo], runtime: ToolRuntime[RunContext]) -> str:
+    """Replace the run's to-do list with the whole list as it now stands."""
+    api.update_todos(runtime.context.run_id, [todo.model_dump() for todo in todos])
+    return f"The to-do list has {len(todos)} items."
+
+
+@tool
+def work_claim(claim_id: str, runtime: ToolRuntime[RunContext]) -> str:
+    """Hand one claim to a fresh claim agent, and get back one line."""
+    context = runtime.context
+    if not context.may_work(claim_id):
+        return (
+            f"Refused: this run is capped at {context.max_claims} claims, "
+            "so the rest stay waiting."
+        )
+    context.tried.add(claim_id)
+    return context.work_claim(claim_id)
+
+
+@tool
+def finish_run(summary: str, runtime: ToolRuntime[RunContext]) -> str:
+    """Finish the run with a short summary for the handlers."""
+    missed = runtime.context.missed()
+    if missed:
+        return f"Refused: these claims are still to work: {', '.join(missed)}"
+    api.finish_run(runtime.context.run_id, summary)
+    return "The run is finished."
+
+
+QUEUE_TOOLS = [list_waiting_claims, update_todos, work_claim, finish_run]

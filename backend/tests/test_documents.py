@@ -3,7 +3,12 @@ def test_sections_of_each_document(client):
     wording = client.get("/api/documents/wording/sections").json()
     assert [s["number"] for s in manual] == list(range(1, 15))
     assert [s["number"] for s in wording] == list(range(1, 13))
-    assert manual[8] == {"document": "manual", "number": 9, "title": "Repeat claims"}
+    assert manual[8] == {
+        "document": "manual",
+        "document_title": "Claims manual",
+        "number": 9,
+        "title": "Repeat claims",
+    }
     assert wording[2]["title"] == "Trip Delay"
 
 
@@ -16,8 +21,8 @@ def test_read_section(client):
 
 
 def test_unknown_document_or_section(client):
-    assert client.get("/api/documents/brochure/sections").status_code == 404
-    assert client.get("/api/documents/brochure/sections/1").status_code == 404
+    assert client.get("/api/documents/brochure/sections").status_code == 422
+    assert client.get("/api/documents/brochure/sections/1").status_code == 422
     assert client.get("/api/documents/manual/sections/99").status_code == 404
 
 

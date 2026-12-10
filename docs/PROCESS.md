@@ -14,6 +14,7 @@ The pre-commit hook runs the format, lint, type and unit test checks on every co
 
 When asked to plan, as in "Please plan the pilot", write the plan to `docs/PLAN.md` and write no code.
 
+- Start with the design: the modules the work touches or adds, what each one owns, and which way the imports run. Say where the existing structure no longer fits, and restructure it in the first phase rather than working around it. Check the framework's documentation for its own way of doing what the plan needs.
 - Split the work into phases, usually 5 or 6, each building on the last.
 - Give each phase detailed success criteria that you can verify yourself: tests that pass, commands and their output, API calls and their responses, and pages you check in the browser with the Playwright MCP server. Write each one as a checkbox.
 - Then stop and wait until you are asked to implement the plan.
@@ -24,14 +25,22 @@ When asked to implement the plan, as in "Please implement the plan for the pilot
 
 1. Build it, with tests.
 2. Check every success criterion and fix whatever fails.
-3. Tick off its criteria in `docs/PLAN.md` and update `docs/STATUS.md`.
-4. Commit. The pre-commit hook runs the checks; if it fails, fix the problem and commit again.
+3. Review the phase's diff (`git diff`) as a reviewer of a pull request would, against `docs/CODE_STANDARDS.md` and the design in the plan, and fix what you find. Passing checks are not a review. Look in particular for:
+   - URLs, paths or calls to another service outside its client module (`grep -rnE "[\"'\`]/api" agent dashboard/src backend` should find only the base URL in each client module and the prefix in `backend/main.py`, apart from tests)
+   - a second way of doing something the code already does
+   - a module importing a helper from a module that doesn't own it
+   - a module that has grown past one concern, or a function that has grown past one job
+   - code the framework already provides
+   - agent instructions that read as a script of steps rather than a goal
+4. Tick off its criteria in `docs/PLAN.md` and update `docs/STATUS.md`.
+5. Commit. The pre-commit hook runs the checks; if it fails, fix the problem and commit again.
 
-When the last phase is done, run `npm run check` and report the results.
+When the last phase is done, review the whole change since the plan started in the same way, run `npm run check` and report the results, with what the review found and fixed.
 
 ## Rules
 
 - Add tests with each change. Tests never call a model; use a stub model.
+- Where a structural rule can be checked by a test, write one, as `agent/tests/test_structure.py` does for the agent's modules.
 - Outside a plan, commit each change once you have checked it.
 - Run `npm run check` before you hand work over.
 - Never use `git commit --no-verify`.

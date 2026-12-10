@@ -4,9 +4,13 @@ import json
 import os
 import re
 import sqlite3
+from collections.abc import Iterator
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
+
+from fastapi import Depends
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -70,6 +74,7 @@ CREATE TABLE steps (
 );
 CREATE TABLE documents (
     document TEXT NOT NULL,
+    document_title TEXT NOT NULL,
     number INTEGER NOT NULL,
     title TEXT NOT NULL,
     text TEXT NOT NULL,
@@ -90,6 +95,11 @@ LEFT JOIN payments USING (claim_id);
 """
 
 
+def now() -> str:
+    """Return the current time in UTC, to the second."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
 def database_path() -> Path:
     """Return the database file from UNDERCOVER_DB, or undercover.db at the root."""
     return Path(os.getenv("UNDERCOVER_DB", str(ROOT / "undercover.db")))
@@ -102,12 +112,24 @@ def connect() -> sqlite3.Connection:
     return connection
 
 
+def database() -> Iterator[sqlite3.Connection]:
+    """Open the database for one request and commit if the request succeeds."""
+    with closing(connect()) as connection, connection:
+        yield connection
+
+
+Database = Annotated[sqlite3.Connection, Depends(database)]
+
+
 def load(name: str) -> Any:
     """Read one of the JSON files in data/."""
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-DOCUMENTS = {"manual": "claims_manual.md", "wording": "policy_wording.md"}
+DOCUMENTS = {
+    "manual": ("Claims manual", "claims_manual.md"),
+    "wording": ("Policy wording", "policy_wording.md"),
+}
 HEADING = re.compile(r"^## (\d+)\. (.+)$", re.MULTILINE)
 
 
@@ -154,11 +176,11 @@ def seed(path: Path) -> dict[str, int]:
             "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL, 0)",
             [(c["claim_id"], c["customer_id"], json.dumps(c)) for c in claims],
         )
-        for document, name in DOCUMENTS.items():
+        for document, (title, name) in DOCUMENTS.items():
             text = (DATA / name).read_text(encoding="utf-8")
             connection.executemany(
-                "INSERT INTO documents VALUES (?, ?, ?, ?)",
-                [(document, *section) for section in sections(text)],
+                "INSERT INTO documents VALUES (?, ?, ?, ?, ?)",
+                [(document, title, *section) for section in sections(text)],
             )
     return {
         "claims": len(claims),

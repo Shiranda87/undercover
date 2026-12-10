@@ -5,9 +5,10 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from agent import __main__ as cli
-from agent import main
-from agent.queue_agent import QueueRun, work_queue
-from agent.tests.test_agent import StubModel, call
+from agent import harness
+from agent.harness import run_queue
+from agent.tests.stubs import StubModel, call, decide
+from agent.tools import QUEUE_TOOLS
 
 
 @pytest.fixture(autouse=True)
@@ -18,22 +19,7 @@ def three_waiting(database, monkeypatch):
             "UPDATE claims SET status = 'decided'"
             " WHERE claim_id NOT IN ('CLM-1001', 'CLM-1002', 'CLM-1003')"
         )
-    monkeypatch.setattr(main, "MODEL_RETRIES", 0)
-    monkeypatch.setattr(main, "RETRY_DELAY", 0)
-
-
-def decide(claim_id, decision="refer", payout=0.0):
-    return [
-        call(
-            "record_decision",
-            claim_id=claim_id,
-            decision=decision,
-            payout=payout,
-            section="Section 3, Trip Delay",
-            reason="Covered.",
-        ),
-        AIMessage(content="Done."),
-    ]
+    monkeypatch.setattr(harness, "MODEL_RETRIES", 0)
 
 
 def todos(status, *claim_ids):
@@ -83,7 +69,7 @@ def test_a_whole_run(client, capsys):
             *decide("CLM-1002"),
         ],
     )
-    work_queue(None, queue, claims)
+    run_queue(None, queue, claims)
 
     assert capsys.readouterr().out.splitlines() == [
         "CLM-1003  refer  $0.00",
@@ -114,7 +100,7 @@ def test_the_cap_leaves_the_rest_waiting(client, capsys):
         ],
         [*decide("CLM-1001"), *decide("CLM-1002")],
     )
-    work_queue(2, queue, claims)
+    run_queue(2, queue, claims)
 
     assert "Refused: this run is capped at 2 claims" in results(queue)[-1]
     assert claim(client, "CLM-1003")["status"] == "waiting"
@@ -137,7 +123,7 @@ def test_a_failed_claim_is_tried_again_after_the_others(client, capsys):
         ],
         [TimeoutError("timed out"), *decide("CLM-1002"), *decide("CLM-1001")],
     )
-    work_queue(2, queue, claims)
+    run_queue(2, queue, claims)
 
     assert capsys.readouterr().out.splitlines() == [
         "CLM-1001  failed, back in the queue: TimeoutError: timed out",
@@ -166,7 +152,7 @@ def test_a_claim_that_fails_twice_is_left_for_a_handler(client):
         ],
         [TimeoutError("timed out"), ConnectionError("provider down")],
     )
-    work_queue(1, queue, claims)
+    run_queue(1, queue, claims)
 
     assert claim(client, "CLM-1001")["status"] == "needs_handler"
     assert run(client)["todos"] == todos("left_for_handler", "CLM-1001")
@@ -183,7 +169,7 @@ def test_finish_run_refuses_while_claims_are_missed(client):
         ],
         decide("CLM-1002"),
     )
-    work_queue(1, queue, claims)
+    run_queue(1, queue, claims)
 
     assert results(queue)[0] == (
         "Refused: these claims are still to work: CLM-1001, CLM-1002, CLM-1003"
@@ -194,13 +180,13 @@ def test_finish_run_refuses_while_claims_are_missed(client):
 def test_nothing_waiting(capsys, database):
     with closing(sqlite3.connect(database)) as db, db:
         db.execute("UPDATE claims SET status = 'decided'")
-    work_queue(5, StubModel(replies=iter([])))
+    run_queue(5, StubModel(replies=iter([])))
     assert capsys.readouterr().out == "No claims are waiting.\n"
 
 
 def test_command_line(monkeypatch, capsys):
     caps = []
-    monkeypatch.setattr(cli, "work_queue", caps.append)
+    monkeypatch.setattr(cli, "run_queue", caps.append)
     monkeypatch.setattr(cli, "work_claim", lambda claim_id: f"{claim_id}  refer  $0.00")
     cli.main(["--max", "5"])
     cli.main([])
@@ -215,6 +201,6 @@ def test_queue_tools_are_named_after_backend_operations(client):
         for path in client.get("/openapi.json").json()["paths"].values()
         for operation in path.values()
     }
-    names = [t.name for t in QueueRun(3, None).tools()]
+    names = [t.name for t in QUEUE_TOOLS]
     assert names == ["list_claims", "update_todos", "work_claim", "finish_run"]
     assert set(names) - operations == {"work_claim"}
