@@ -159,8 +159,8 @@ Check the whole harness on the real model, then bring the documents up to date.
 - [ ] Live: after `uv run -m backend.seed`, with `npm run dev` running and the queue page open, `uv run -m agent --max 5` on the default model works five claims and prints five lines and a summary
 - [ ] Live, in the browser: snapshots taken during the run show the to-do list filling in and its items ticked off. Afterwards `curl -s localhost:8000/api/claims` shows exactly five claims worked and twenty still `waiting`, with none `in_progress`
 - [ ] Live: each of the five claim pages shows its steps, with at least one "Read" step and the sections in "What the agent read"
-- [ ] `docs/SPEC.md`: the manual leaves "Not for now", decisions follow the manual as well as the wording, and the new state and the run's to-do list are described
-- [ ] `docs/TECH_STACK.md`: the two agents, the middleware, the default model and that tools reach documents through the API
+- [x] `docs/SPEC.md`: the manual leaves "Not for now", decisions follow the manual as well as the wording, and the new state and the run's to-do list are described
+- [x] `docs/TECH_STACK.md`: the two agents, the middleware, the default model and that tools reach documents through the API
 - [ ] `docs/STATUS.md`: what's built, `uv run -m agent`, `--max 5` and `CLM-1001`, and the results of the live run
 - [ ] `npm run check` passes
 
