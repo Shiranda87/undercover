@@ -129,7 +129,37 @@ class SearchResult(SectionSummary):
 
 
 class Instructions(BaseModel):
-    text: str
+    queue: str
+    claim: str
+
+
+TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
+
+
+class Todo(BaseModel):
+    content: str = Field(min_length=1)
+    status: TodoStatus
+
+
+class Run(BaseModel):
+    run_id: int
+    max_claims: int
+    started_at: str
+    finished_at: str | None
+    todos: list[Todo]
+    summary: str | None
+
+
+class RunRequest(BaseModel):
+    max_claims: int = Field(ge=1, description="The most claims this run may work")
+
+
+class TodosRequest(BaseModel):
+    todos: list[Todo] = Field(description="The whole to-do list, in order")
+
+
+class FinishRequest(BaseModel):
+    summary: str = Field(min_length=1, description="A short summary for handlers")
 
 
 class StartRequest(BaseModel):

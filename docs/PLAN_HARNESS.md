@@ -104,13 +104,13 @@ Seed both documents into sections and add `list_sections`, `read_section` and `s
 
 ## Phase 2: Runs and the to-do list
 
-Add the `runs` table and `start_run`, `get_current_run`, `update_todos` and `finish_run`. Split `get_instructions` into `{queue, claim}` with the two new instruction files (the instructions themselves are written in phases 3 and 4).
+Add the `runs` table and `start_run`, `get_current_run`, `update_todos` and `finish_run`. Split `get_instructions` into `{queue, claim}` with the two new instruction files (the instructions themselves are written in phases 3 and 4). The instructions page shows the two sets now, so the checks stay green.
 
-- [ ] pytest: `start_run`, then `update_todos` with three items, then `get_current_run` returns the items in order with their statuses. A status of `maybe` returns 422. `finish_run` stores the summary, and finishing again returns 409
-- [ ] pytest: `start_run` releases a claim left in progress with no decision, and leaves a decided claim alone
-- [ ] `curl -s localhost:8000/api/runs/current` returns 404 on a fresh database, and the run after a `POST /api/runs`
-- [ ] `curl -s localhost:8000/api/instructions` returns `queue` and `claim`, and neither contains the whole policy wording
-- [ ] `npm run check` passes
+- [x] pytest: `start_run`, then `update_todos` with three items, then `get_current_run` returns the items in order with their statuses. A status of `maybe` returns 422. `finish_run` stores the summary, and finishing again returns 409
+- [x] pytest: `start_run` releases a claim left in progress with no decision, and leaves a decided claim alone
+- [x] `curl -s localhost:8000/api/runs/current` returns 404 on a fresh database, and the run after a `POST /api/runs`
+- [x] `curl -s localhost:8000/api/instructions` returns `queue` and `claim`, and neither contains the whole policy wording
+- [x] `npm run check` passes
 
 ## Phase 3: The claim agent
 

@@ -2,7 +2,7 @@
 
 The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 
-The agent's harness in `docs/PLAN_HARNESS.md` is in progress: phase 1 is done. The backend serves the claims manual and the policy wording by section (`list_sections`, `read_section`, `search_documents`), and `release_claim` puts a claim that failed before its decision back in the queue, or leaves it for a handler (`needs_handler`) after its second failure.
+The agent's harness in `docs/PLAN_HARNESS.md` is in progress: phases 1 and 2 are done. The backend serves the claims manual and the policy wording by section (`list_sections`, `read_section`, `search_documents`), and `release_claim` puts a claim that failed before its decision back in the queue, or leaves it for a handler (`needs_handler`) after its second failure. A run of the queue (`start_run`, `get_current_run`, `update_todos`, `finish_run`) holds its cap, its to-do list and its summary, and starting one releases any claim an earlier run left in progress. `get_instructions` returns two sets, `queue` and `claim`, from `backend/instructions_queue.md` and `backend/instructions_claim.md`, without the policy wording.
 
 ## Running it
 
