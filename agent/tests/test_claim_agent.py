@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 
@@ -226,3 +227,14 @@ def test_model_name(monkeypatch):
     assert harness.model().reasoning_effort == "low"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert harness.model().model_name == "openrouter/free"
+
+
+def test_a_server_error_is_reported_as_one_not_as_a_refusal(monkeypatch):
+    failing = httpx.MockTransport(
+        lambda _: httpx.Response(500, text="Internal Server Error")
+    )
+    monkeypatch.setattr(
+        api, "client", lambda: httpx.Client(base_url=api.BASE_URL, transport=failing)
+    )
+    with pytest.raises(httpx.HTTPStatusError, match="500 Internal Server Error"):
+        api.list_sections("wording")

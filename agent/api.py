@@ -17,11 +17,16 @@ def client() -> httpx.Client:
 
 
 def call(method: str, path: str, **options: Any) -> Any:
-    """Call one operation and return its JSON, or raise ApiError if it's refused."""
+    """Call one operation and return its JSON.
+
+    Raise ApiError if the backend refuses the request (a 4xx with a reason), and
+    httpx.HTTPStatusError for anything else, such as a 500 from the backend itself.
+    """
     with client() as http:
         response = http.request(method, path, **options)
-    if response.is_error:
+    if response.is_client_error:
         raise ApiError(f"{response.status_code}: {response.json()['detail']}")
+    response.raise_for_status()
     return response.json()
 
 

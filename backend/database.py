@@ -143,6 +143,28 @@ def sections(text: str) -> list[tuple[int, str, str]]:
     ]
 
 
+def columns(connection: sqlite3.Connection) -> dict[str, list[str]]:
+    """List each table's columns, in order."""
+    tables = connection.execute(
+        "SELECT name FROM sqlite_master "
+        "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    )
+    return {
+        table: [c[1] for c in connection.execute(f"PRAGMA table_info({table})")]
+        for (table,) in tables.fetchall()
+    }
+
+
+def is_current(path: Path) -> bool:
+    """Check that the database at path has the tables and columns the schema makes."""
+    with closing(sqlite3.connect(":memory:")) as fresh:
+        fresh.executescript(SCHEMA)
+        expected = columns(fresh)
+    with closing(sqlite3.connect(path)) as existing:
+        found = columns(existing)
+    return all(found.get(table) == names for table, names in expected.items())
+
+
 def seed(path: Path) -> dict[str, int]:
     """Build a fresh database at path from data/ and count what it holds."""
     company = load("company.json")

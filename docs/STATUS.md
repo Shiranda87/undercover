@@ -9,7 +9,7 @@ After the human review in `docs/HUMAN_REVIEW_HARNESS.md`, the agent and the back
 ## Running it
 
 - `npm run dev` starts the backend on port 8000 and the dashboard on http://localhost:5173.
-- `uv run -m backend.seed` rebuilds the database from `data/`, putting every claim back in the queue. A database made before the harness lacks its tables, so reseed once after updating.
+- `uv run -m backend.seed` rebuilds the database from `data/`, putting every claim back in the queue. The backend checks the database's tables and columns on startup, and refuses to start on one made by an earlier build, saying to reseed.
 - `uv run -m agent` runs the queue agent over every waiting claim. `uv run -m agent --max 5` caps the run at five claims and leaves the rest waiting. `uv run -m agent CLM-1001` works one claim. Each prints one line per claim, such as `CLM-1001  approve  $420.00`, and a queue run ends with its summary. All use the real model through OpenRouter: `deepseek/deepseek-v4.1-flash` unless `MODEL_NAME` is set.
 
 ## Built

@@ -6,14 +6,20 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from backend import claims, documents, runs
-from backend.database import database_path, seed
+from backend.database import database_path, is_current, seed
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Seed the database on startup if it doesn't exist yet."""
-    if not database_path().exists():
-        seed(database_path())
+    """Seed the database on startup if it doesn't exist yet, and refuse an old one."""
+    path = database_path()
+    if not path.exists():
+        seed(path)
+    if not is_current(path):
+        raise RuntimeError(
+            f"{path.name} was made by an earlier build and lacks tables or columns "
+            "this one needs. Rebuild it with: uv run -m backend.seed"
+        )
     yield
 
 

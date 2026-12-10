@@ -32,6 +32,7 @@ When asked to implement the plan, as in "Please implement the plan for the pilot
    - a module that has grown past one concern, or a function that has grown past one job
    - code the framework already provides
    - agent instructions that read as a script of steps rather than a goal
+   - a change to the database schema: run the app against the database as it was before the change, not only a fresh one, and tell the student to reseed in the report
 4. Tick off its criteria in `docs/PLAN.md` and update `docs/STATUS.md`.
 5. Commit. The pre-commit hook runs the checks; if it fails, fix the problem and commit again.
 
